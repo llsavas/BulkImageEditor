@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__BRAND_NAME__ · __BRAND_TAGLINE__</title>
-<meta name="description" content="Paste your Airbnb listing link and get back one ZIP of cleaned-up, ordered photos.">
+<meta name="description" content="Cole o link do seu anúncio no Airbnb e receba um ZIP com as fotos melhoradas e organizadas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
@@ -127,6 +127,8 @@ details.opts[open] summary::after{transform:rotate(180deg)}
   .again{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.steps{list-style:none;display:flex;gap:18px;flex-wrap:wrap;margin:26px 0 0;padding:0;color:var(--muted);font-size:14.5px}
+.steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;margin-right:6px}
 </style>
 </head>
 <body>
@@ -137,30 +139,32 @@ details.opts[open] summary::after{transform:rotate(180deg)}
   <!-- start -->
   <section class="wrap start" id="start">
     <div>
-      <h1>Paste your listing link. Get back photos that look professional.</h1>
-      <p class="lead">We fetch every photo from your Airbnb listing, fix the light and colour, straighten clear tilts, crop them to a clean shape and hand you one ZIP.</p>
+      <h1>Cole o link do seu anúncio. Receba fotos com cara de profissional.</h1>
+      <p class="lead">Buscamos todas as fotos do seu anúncio no Airbnb, clareamos, azulamos o céu nublado, avivamos água e vegetação, endireitamos o que estiver torto e entregamos tudo em um ZIP.</p>
       <form id="form" novalidate>
         <div class="field">
-          <input type="url" id="url" placeholder="airbnb.com/rooms/123456789" aria-label="Airbnb listing link" autocomplete="off" spellcheck="false">
-          <button class="primary" id="go" type="submit">Polish photos</button>
+          <input type="url" id="url" placeholder="airbnb.com.br/rooms/123456789" aria-label="Link do anúncio no Airbnb" autocomplete="off" spellcheck="false">
+          <button class="primary" id="go" type="submit">Melhorar fotos</button>
         </div>
-        <label class="consent"><input type="checkbox" id="consent"><span>These are my listing's photos, or I have permission to edit them.</span></label>
+        <label class="consent"><input type="checkbox" id="consent"><span>Estas são as fotos do meu anúncio, ou tenho permissão para editá-las.</span></label>
         <div class="err" id="err" role="alert" hidden></div>
         <details class="opts">
-          <summary>Options</summary>
+          <summary>Opções</summary>
           <div class="optgrid">
-            <div><span class="lbl">Photo shape</span><div class="seg" id="shape"><button type="button" data-v="3:2" aria-pressed="true">3:2</button><button type="button" data-v="4:3" aria-pressed="false">4:3</button><button type="button" data-v="16:9" aria-pressed="false">16:9</button></div></div>
-            <div><span class="lbl">Width in pixels</span><div class="seg" id="width"><button type="button" data-v="1920" aria-pressed="true">1920</button><button type="button" data-v="1600" aria-pressed="false">1600</button><button type="button" data-v="1280" aria-pressed="false">1280</button></div></div>
-            <div><span class="lbl">Edit strength</span><div class="seg" id="strength"><button type="button" data-v="subtle" aria-pressed="false">Subtle</button><button type="button" data-v="balanced" aria-pressed="true">Balanced</button><button type="button" data-v="vivid" aria-pressed="false">Vivid</button></div></div>
-            <div><span class="lbl">Brightness</span><div class="seg" id="bright"><button type="button" data-v="natural" aria-pressed="false">Natural</button><button type="button" data-v="brighter" aria-pressed="true">Brighter</button><button type="button" data-v="brightest" aria-pressed="false">Brightest</button></div></div>
-            <div><span class="lbl">Tall photos</span><div class="seg" id="tall"><button type="button" data-v="smart" aria-pressed="true">Smart crop</button><button type="button" data-v="blur" aria-pressed="false">Keep whole</button></div></div>
-            <label class="chk"><input type="checkbox" id="straighten" checked>Straighten clearly tilted photos</label>
-            <label class="chk"><input type="checkbox" id="dedupe" checked>Remove near-identical shots</label>
-            <label class="chk full"><input type="checkbox" id="organise" checked>Group photos by room (your cover stays first)</label>
-            <p class="optnote full">Photos are never enlarged. Originals smaller than Airbnb's minimum are flagged.</p>
+            <div><span class="lbl">Formato da foto</span><div class="seg" id="shape"><button type="button" data-v="3:2" aria-pressed="true">3:2</button><button type="button" data-v="4:3" aria-pressed="false">4:3</button><button type="button" data-v="16:9" aria-pressed="false">16:9</button></div></div>
+            <div><span class="lbl">Largura em pixels</span><div class="seg" id="width"><button type="button" data-v="1920" aria-pressed="true">1920</button><button type="button" data-v="1600" aria-pressed="false">1600</button><button type="button" data-v="1280" aria-pressed="false">1280</button></div></div>
+            <div><span class="lbl">Intensidade</span><div class="seg" id="strength"><button type="button" data-v="subtle" aria-pressed="false">Suave</button><button type="button" data-v="balanced" aria-pressed="true">Equilibrada</button><button type="button" data-v="vivid" aria-pressed="false">Vívida</button></div></div>
+            <div><span class="lbl">Brilho</span><div class="seg" id="bright"><button type="button" data-v="natural" aria-pressed="false">Natural</button><button type="button" data-v="brighter" aria-pressed="true">Mais claro</button><button type="button" data-v="brightest" aria-pressed="false">Bem claro</button></div></div>
+            <div><span class="lbl">Fotos verticais</span><div class="seg" id="tall"><button type="button" data-v="smart" aria-pressed="true">Corte inteligente</button><button type="button" data-v="blur" aria-pressed="false">Manter inteira</button></div></div>
+            <label class="chk full"><input type="checkbox" id="outdoor" checked>Áreas externas: céu azul quando estiver nublado, água e vegetação mais vivas</label>
+            <label class="chk"><input type="checkbox" id="straighten" checked>Endireitar fotos claramente tortas</label>
+            <label class="chk"><input type="checkbox" id="dedupe" checked>Remover fotos quase idênticas</label>
+            <label class="chk full"><input type="checkbox" id="organise" checked>Agrupar fotos por cômodo (sua capa fica em primeiro)</label>
+            <p class="optnote full">As fotos nunca são ampliadas. Originais menores que o mínimo do Airbnb são sinalizados.</p>
           </div>
         </details>
       </form>
+      <ol class="steps"><li><b>1</b> Cole o link</li><li><b>2</b> Melhoramos as fotos</li><li><b>3</b> Baixe o ZIP</li></ol>
     </div>
     <div class="art" aria-hidden="true">
       <svg viewBox="0 0 380 300">
@@ -175,9 +179,9 @@ details.opts[open] summary::after{transform:rotate(180deg)}
   <!-- working -->
   <section class="wrap working" id="working" hidden>
     <div>
-      <h2 id="wstage">Reading the listing</h2>
-      <p class="num" id="wcount">This takes about half a minute.</p>
-      <div class="track" role="progressbar" aria-label="Progress"><i id="bar"></i></div>
+      <h2 id="wstage">Lendo o anúncio</h2>
+      <p class="num" id="wcount">Leva cerca de meio minuto.</p>
+      <div class="track" role="progressbar" aria-label="Progresso"><i id="bar"></i></div>
     </div>
   </section>
 
@@ -185,34 +189,35 @@ details.opts[open] summary::after{transform:rotate(180deg)}
   <section id="result" hidden>
     <div class="bar"><div class="wrap">
       <div class="t"><h2 id="rtitle"></h2><div class="sub num" id="rsub"></div></div>
-      <button class="again" id="again" type="button">Start over</button>
-      <a class="primary dl" id="dl" href="#" role="button" aria-disabled="true">Download ZIP</a>
+      <button class="again" id="again" type="button">Recomeçar</button>
+      <a class="primary dl" id="dl" href="#" role="button" aria-disabled="true">Baixar ZIP</a>
     </div></div>
     <div class="wrap">
       <div class="suggest" id="suggest" hidden>
         <span id="suggestText"></span>
-        <button class="yes" id="suggestYes" type="button">Use as cover</button>
-        <button class="no" id="suggestNo" type="button">Keep mine</button>
+        <button class="yes" id="suggestYes" type="button">Usar como capa</button>
+        <button class="no" id="suggestNo" type="button">Manter a minha</button>
       </div>
       <div class="viewer">
-        <div class="cmp" id="cmp" aria-label="Before and after comparison">
-          <img class="a" id="imgA" alt="Polished photo">
-          <img class="b" id="imgB" alt="Original photo">
-          <span class="lab l">Original</span><span class="lab r">Polished</span>
-          <div class="handle" id="handle" role="slider" tabindex="0" aria-label="Compare original and polished" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><b><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M14 2l4.5 5L14 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></b></div>
+        <div class="cmp" id="cmp" aria-label="Comparação antes e depois">
+          <img class="a" id="imgA" alt="Foto melhorada">
+          <img class="b" id="imgB" alt="Foto original">
+          <span class="lab l">Antes</span><span class="lab r">Depois</span>
+          <div class="handle" id="handle" role="slider" tabindex="0" aria-label="Comparar antes e depois" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><b><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M14 2l4.5 5L14 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></b></div>
         </div>
         <div class="vtools">
-          <button id="prev" type="button">Previous</button>
-          <button id="next" type="button">Next</button>
+          <button id="prev" type="button">Anterior</button>
+          <button id="next" type="button">Próxima</button>
           <span class="spacer"></span>
-          <button id="cover" type="button">Make cover</button>
-          <button id="earlier" type="button">Move earlier</button>
-          <button id="later" type="button">Move later</button>
-          <button id="remove" type="button">Remove</button>
+          <button id="cover" type="button">Tornar capa</button>
+          <button id="earlier" type="button">Subir</button>
+          <button id="later" type="button">Descer</button>
+          <button id="remove" type="button">Remover</button>
+          <button id="gpt" type="button" title="Copia um prompt seguro para pedir ao ChatGPT que arrume bagunça e lençóis sem mudar o que existe no quarto">Copiar prompt p/ ChatGPT</button>
         </div>
         <div class="vinfo num" id="vinfo"></div>
       </div>
-      <p class="hint">Drag photos to reorder them, or use the buttons above. Removed photos are left out of the ZIP.</p>
+      <p class="hint">Arraste as fotos para reordenar, ou use os botões acima. Fotos removidas ficam fora do ZIP.</p>
       <div class="thumbs" id="thumbs"></div>
     </div>
   </section>
@@ -246,16 +251,16 @@ $('#form').onsubmit = async e => {
   if (busy) return;
   setErr('');
   const url = $('#url').value.trim();
-  if (!url) { setErr('Paste your Airbnb listing link first.'); $('#url').focus(); return; }
-  if (!$('#consent').checked) { setErr('Tick the box to confirm these are your photos, or that you have permission to edit them.'); return; }
+  if (!url) { setErr('Cole primeiro o link do seu anúncio no Airbnb.'); $('#url').focus(); return; }
+  if (!$('#consent').checked) { setErr('Marque a caixa para confirmar que as fotos são suas ou que você tem permissão para editá-las.'); return; }
   busy = true; $('#go').disabled = true; jobId = null;
-  show('working'); $('#wstage').textContent = 'Reading the listing'; $('#wcount').textContent = 'This takes about half a minute.'; $('#bar').style.width = '6%';
+  show('working'); $('#wstage').textContent = 'Lendo o anúncio'; $('#wcount').textContent = 'Leva cerca de meio minuto.'; $('#bar').style.width = '6%';
   try {
     const r = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, consent: true, shape: S.shape, width: S.width, tall: S.tall, strength: S.strength, bright: S.bright,
-        organise: $('#organise').checked, dedupe: $('#dedupe').checked, straighten: $('#straighten').checked }) });
+        organise: $('#organise').checked, dedupe: $('#dedupe').checked, straighten: $('#straighten').checked, outdoor: $('#outdoor').checked }) });
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+    if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
     jobId = j.id; poll();
   } catch (err) { fail(err.message); }
 };
@@ -268,12 +273,12 @@ function fail(msg) {
 async function poll() {
   try {
     const r = await fetch('/api/jobs/' + jobId); const j = await r.json();
-    if (!r.ok) throw new Error(j.error || 'Lost track of the job. Paste the link again.');
+    if (!r.ok) throw new Error(j.error || 'Perdi o trabalho. Cole o link de novo.');
     if (j.state === 'error') return fail(j.error);
     if (j.state === 'working') {
-      $('#wstage').textContent = j.stage || 'Working';
-      $('#wcount').textContent = j.total ? (j.stage === 'Editing photos' ? `${j.done} of ${j.total} photos edited` : `${j.total} photos found`) : 'This takes about half a minute.';
-      const f = j.total ? (j.stage === 'Downloading photos' ? .25 : j.stage === 'Editing photos' ? .3 + .65 * j.done / j.total : .95) : .08;
+      $('#wstage').textContent = j.stage || 'Trabalhando';
+      $('#wcount').textContent = j.total ? (j.stage === 'Editando as fotos' ? `${j.done} de ${j.total} fotos editadas` : `${j.total} fotos encontradas`) : 'Leva cerca de meio minuto.';
+      const f = j.total ? (j.stage === 'Baixando as fotos' ? .25 : j.stage === 'Editando as fotos' ? .3 + .65 * j.done / j.total : .95) : .08;
       $('#bar').style.width = (f * 100) + '%';
       timer = setTimeout(poll, 700); return;
     }
@@ -292,9 +297,9 @@ function finish(j) {
   $('#rtitle').textContent = j.title;
   show('result');
   renderAll();
-  const info = [`${photos.length} photos`];
-  if (j.dupes) info.push(`${j.dupes} near-identical removed`);
-  if (j.skipped) info.push(`${j.skipped} could not be downloaded`);
+  const info = [`${photos.length} fotos`];
+  if (j.dupes) info.push(`${j.dupes} quase idênticas removidas`);
+  if (j.skipped) info.push(`${j.skipped} não puderam ser baixadas`);
   $('#rsub').dataset.base = info.join(' · ');
   renderAll();
 }
@@ -303,9 +308,9 @@ function renderAll() { renderThumbs(); renderViewer(); renderBar(); renderSugges
 
 function renderBar() {
   const k = kept();
-  $('#rsub').textContent = ($('#rsub').dataset.base || '') + ` · ${k.length} in the ZIP`;
+  $('#rsub').textContent = ($('#rsub').dataset.base || '') + ` · ${k.length} no ZIP`;
   const a = $('#dl');
-  a.textContent = `Download ZIP (${k.length})`;
+  a.textContent = `Baixar ZIP (${k.length})`;
   if (k.length) { a.href = `/api/jobs/${jobId}/zip?order=${k.map(p => p.id).join(',')}`; a.setAttribute('aria-disabled', 'false'); }
   else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
 }
@@ -314,7 +319,7 @@ function renderSuggest() {
   const k = kept(), box = $('#suggest');
   const show = suggestedId != null && !dismissed && k.length && k[0].id !== suggestedId && k.some(p => p.id === suggestedId);
   box.hidden = !show;
-  if (show) $('#suggestText').textContent = `Suggested cover: photo ${photos.indexOf(photos.find(p => p.id === suggestedId)) + 1}. It's the sharpest, best-lit, most colourful of the set.`;
+  if (show) $('#suggestText').textContent = `Capa sugerida: foto ${photos.indexOf(photos.find(p => p.id === suggestedId)) + 1}. É a mais nítida, bem iluminada e colorida do conjunto.`;
 }
 $('#suggestYes').onclick = () => { const i = photos.findIndex(p => p.id === suggestedId); if (i > -1) { removed.delete(suggestedId); move(i, 0); sel = 0; } renderAll(); };
 $('#suggestNo').onclick = () => { dismissed = true; renderSuggest(); };
@@ -333,8 +338,8 @@ function renderThumbs() {
     x.setAttribute('aria-label', removed.has(p.id) ? `Restore photo ${i + 1}` : `Remove photo ${i + 1}`);
     x.onclick = ev => { ev.stopPropagation(); toggleRemove(i); };
     d.append(im, pick, no, x);
-    if (p.id === coverId && !removed.has(p.id)) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = 'Cover'; d.append(c); }
-    else if (p.id === suggestedId && !removed.has(p.id)) { const c = document.createElement('span'); c.className = 'chip alt'; c.textContent = 'Suggested cover'; d.append(c); }
+    if (p.id === coverId && !removed.has(p.id)) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = 'Capa'; d.append(c); }
+    else if (p.id === suggestedId && !removed.has(p.id)) { const c = document.createElement('span'); c.className = 'chip alt'; c.textContent = 'Capa sugerida'; d.append(c); }
     d.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.effectAllowed = 'move'; });
     d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
     d.addEventListener('dragleave', () => d.classList.remove('over'));
@@ -352,15 +357,24 @@ function renderViewer() {
   const gone = removed.has(p.id), first = kept()[0] && kept()[0].id === p.id;
   $('#prev').disabled = sel === 0; $('#next').disabled = sel === photos.length - 1;
   $('#earlier').disabled = sel === 0; $('#later').disabled = sel === photos.length - 1;
-  $('#cover').disabled = first && !gone; $('#remove').textContent = gone ? 'Restore' : 'Remove';
+  $('#cover').disabled = first && !gone; $('#remove').textContent = gone ? 'Restaurar' : 'Remover';
   const v = $('#vinfo'); v.textContent = '';
   const add = (t, c) => { const s = document.createElement('span'); s.textContent = t; if (c) s.className = c; v.append(s); };
-  add(`Photo ${sel + 1} of ${photos.length}`); add(`${p.dims[0]}×${p.dims[1]} · ${(p.size / 1024).toFixed(0)} KB`);
-  if (p.tilt) add(`Straightened by ${Math.abs(p.tilt).toFixed(1)}°`, 'good');
-  if (p.best) add('Strongest photo in the set', 'good');
+  add(`Foto ${sel + 1} de ${photos.length}`); add(`${p.dims[0]}×${p.dims[1]} · ${(p.size / 1024).toFixed(0)} KB`);
+  if (p.tilt) add(`Endireitada em ${Math.abs(p.tilt).toFixed(1)}°`, 'good');
+  if (p.sky) add('Céu trocado por um azul', 'good');
+  if (p.best) add('Melhor foto do conjunto', 'good');
   if (p.warn) add(p.warn, 'warn');
-  if (gone) add('Not in the ZIP', 'warn');
+  if (gone) add('Fora do ZIP', 'warn');
 }
+
+// Optional manual step: tidy-up with your own ChatGPT. The prompt forbids adding or changing anything real.
+const GPT_PROMPT = 'Edite esta foto de um anúncio de aluguel por temporada. Mantenha exatamente a mesma cena, o mesmo enquadramento, os mesmos móveis, decoração e acabamentos. Faça apenas: (1) remova pequenos objetos soltos e bagunça (fios, produtos, papéis, lixo); (2) alise e estique lençóis, colchas e almofadas para parecerem bem arrumados; (3) mantenha a iluminação natural. NÃO adicione, troque nem remova móveis, pessoas, quadros, aparelhos ou qualquer item permanente; NÃO mude cores de paredes ou pisos; NÃO ligue TV, lareira ou jatos. A foto precisa continuar fiel ao que o hóspede encontrará.';
+$('#gpt').onclick = async () => {
+  try { await navigator.clipboard.writeText(GPT_PROMPT); $('#gpt').textContent = 'Prompt copiado ✓'; }
+  catch (e) { window.prompt('Copie o prompt abaixo (Ctrl+C):', GPT_PROMPT); }
+  setTimeout(() => { $('#gpt').textContent = 'Copiar prompt p/ ChatGPT'; }, 2500);
+};
 const go = d => { sel = Math.max(0, Math.min(photos.length - 1, sel + d)); renderThumbs(); renderViewer(); };
 $('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
 $('#earlier').onclick = () => { move(sel, sel - 1); sel--; renderAll(); };

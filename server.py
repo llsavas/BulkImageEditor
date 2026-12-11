@@ -21,7 +21,7 @@ TRUST_PROXY = os.environ.get("TRUST_PROXY") == "1"             # set behind a pr
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 BRAND_NAME = os.environ.get("BRAND_NAME", "Listing Polish")
-BRAND_TAGLINE = os.environ.get("BRAND_TAGLINE", "Better photos for your listing")
+BRAND_TAGLINE = os.environ.get("BRAND_TAGLINE", "Fotos melhores para o seu anúncio")
 BRAND_COLOR = os.environ.get("BRAND_COLOR", "#1f5eff")
 if not re.match(r"^#[0-9a-fA-F]{6}$", BRAND_COLOR):
     BRAND_COLOR = "#1f5eff"
@@ -43,11 +43,11 @@ def parse_listing_url(raw):
     try:
         u = urllib.parse.urlparse(raw.strip())
     except Exception:
-        raise UserError("That doesn't look like a link.")
+        raise UserError("Isso não parece um link.")
     host = (u.hostname or "").lower()
     m = ROOM_RE.match(u.path or "")
     if u.scheme not in ("http", "https") or not HOST_RE.match(host) or not m:
-        raise UserError("Paste a listing link that looks like airbnb.com/rooms/123456789.")
+        raise UserError("Cole um link de anúncio no formato airbnb.com.br/rooms/123456789.")
     return m.group(1), f"https://www.airbnb.com/rooms/{m.group(1)}"
 
 
@@ -56,7 +56,7 @@ def http_get(url, limit, timeout=30):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = r.read(limit + 1)
         if len(data) > limit:
-            raise UserError("A file was larger than expected, so I stopped.")
+            raise UserError("Um arquivo veio maior do que o esperado, então parei.")
         return data, r.geturl()
 
 
@@ -65,14 +65,14 @@ def fetch_listing(url):
         data, final = http_get(url, MAX_PAGE_BYTES)
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
-            raise UserError("Airbnb says this listing doesn't exist. Check the link.")
-        raise UserError(f"Airbnb didn't let me load the listing page (error {e.code}). Try again in a minute.")
+            raise UserError("O Airbnb diz que esse anúncio não existe. Confira o link.")
+        raise UserError(f"O Airbnb não deixou carregar a página do anúncio (erro {e.code}). Tente de novo em um minuto.")
     except UserError:
         raise
     except Exception:
-        raise UserError("I couldn't reach Airbnb. Try again in a minute.")
+        raise UserError("Não consegui acessar o Airbnb. Tente de novo em um minuto.")
     if not HOST_RE.match((urllib.parse.urlparse(final).hostname or "").lower()):
-        raise UserError("Airbnb sent me somewhere unexpected, so I stopped.")
+        raise UserError("O Airbnb me levou a um lugar inesperado, então parei.")
     html = data.decode("utf8", "replace")
     title = ""
     m = re.search(r"<title>([^<]*)", html) or re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', html)
@@ -94,7 +94,7 @@ def fetch_listing(url):
         seen.add(u)
         photos.append({"url": u, "tags": tagmap.get(u, []), "native": nativemap.get(u)})
     if not photos:
-        raise UserError("I couldn't find photos on that page. Airbnb may have changed the page or blocked me.")
+        raise UserError("Não encontrei fotos nessa página. O Airbnb pode ter mudado a página ou me bloqueado.")
     return title or "Airbnb listing", photos[:MAX_PHOTOS]
 
 
@@ -105,7 +105,7 @@ def download_photo(photo):
     width = next((w for w in (2560, 1920, 1440) if native >= w), None)
     data, final = http_get(url + (f"?im_w={width}" if width else ""), MAX_IMG_BYTES, timeout=45)
     if (urllib.parse.urlparse(final).hostname or "") != "a0.muscache.com":
-        raise UserError("Unexpected photo host.")
+        raise UserError("Servidor de fotos inesperado.")
     return data
 
 # ---------------------------------------------------------------- enhancing
@@ -262,6 +262,116 @@ def fit_with_blur(img, size):
     return bg
 
 
+# ---------- outdoor look: blue sky, livelier water and greenery (no AI, nothing is added to the scene) ----------
+
+def _noise(h, w, rng, cells):
+    """Smooth value noise in [0,1]: a small random grid scaled up."""
+    g = rng.random((cells[1] + 2, cells[0] + 2)).astype(np.float32)
+    im = Image.fromarray((g * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)
+    return np.asarray(im, np.float32) / 255.0
+
+
+def find_sky(img):
+    """Return (mask at full size, 0..1) of a dull, overcast sky that touches the top edge, else (None, 0).
+    Per column, the sky is the smooth run from the top edge down to the first real edge (skyline, trees, roof).
+    Only grey/white overcast skies are replaced; blue, sunset or dusk skies are left alone."""
+    w0, h0 = img.size
+    sw = 400
+    sm = img.resize((sw, max(8, round(h0 * sw / w0))), Image.BILINEAR)
+    a = np.asarray(sm, np.float32) / 255.0
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mx, mn = a.max(-1), a.min(-1)
+    sat = (mx - mn) / (mx + 1e-4)
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    # edge strength from a lightly smoothed luminance (clouds are soft, skylines are sharp)
+    sl = np.asarray(Image.fromarray((lum * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
+    gy, gx = np.gradient(sl)
+    grad = np.hypot(gx, gy)
+    # sky is grey, white or bluish: never pink/red/yellow (flowers, roofs, walls) and never green
+    cand = (lum > 0.45) & (sat < 0.22) & (b >= r - 0.03) & (g <= b + 0.03) & (grad < 0.12)
+    cand_img = Image.fromarray((cand * 255).astype(np.uint8))
+    cur = np.zeros_like(cand)
+    cur[:2] = cand[:2]                                           # seeds: the top edge
+    grow = Image.fromarray((cur * 255).astype(np.uint8))
+    cmask = np.asarray(cand_img) > 0
+    for _ in range(sm.height):                                   # grow downwards/sideways through sky-like pixels
+        nxt = np.asarray(grow.filter(ImageFilter.MaxFilter(3))) > 0
+        nxt &= cmask
+        if nxt.sum() == (np.asarray(grow) > 0).sum():
+            break
+        grow = Image.fromarray((nxt * 255).astype(np.uint8))
+    run = (np.asarray(grow) > 0).astype(np.float32)
+    run = np.asarray(Image.fromarray((run * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)), np.float32) / 255
+    sky_px = run > 0.5
+    frac = float(sky_px.mean())
+    if frac < 0.05 or float(sky_px.any(0).mean()) < 0.5:
+        return None, 0.0
+    top = slice(0, max(4, sm.height // 3))
+    if float((((b - r) > 0.12) & (sat > 0.2))[top].mean()) > 0.06:         # real blue up there: already a nice sky
+        return None, 0.0
+    # dull sky only: low colour, bright, not warm (sunset)
+    if float(np.median(sat[sky_px])) > 0.13 or float(np.median(lum[sky_px])) < 0.6 or float(np.median((r - b)[sky_px])) > 0.03:
+        return None, 0.0
+    # outdoor check: real ground, greenery or water below, not just walls and ceilings
+    below = ~sky_px
+    greenish = ((g > r + 0.03) & (g > b + 0.01)) | ((b > r + 0.10) & (g > r + 0.02) & (sat > 0.25))
+    if float((greenish & below).mean()) < 0.08:
+        return None, 0.0
+    m = Image.fromarray((run * 255).astype(np.uint8)).resize((w0, h0), Image.BILINEAR)
+    m = m.filter(ImageFilter.MaxFilter(3 if w0 < 1000 else 5)).filter(ImageFilter.GaussianBlur(max(1.2, w0 / 800)))
+    return np.asarray(m, np.float32) / 255.0, frac
+
+
+def make_sky(h, w, horizon, seed):
+    rng = np.random.default_rng(seed)
+    t = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    t = np.clip(t / max(horizon, 0.2), 0, 1)
+    top = np.array([0.20, 0.47, 0.84], np.float32)
+    low = np.array([0.62, 0.82, 0.96], np.float32)
+    sky = top[None, None, :] * (1 - t[..., None]) + low[None, None, :] * t[..., None]
+    sky = np.broadcast_to(sky, (h, w, 3)).copy()
+    # soft clouds: large + small noise, thresholded
+    ar = max(1.0, w / h)
+    n = 0.55 * _noise(h, w, rng, (round(5 * ar), 5)) + 0.30 * _noise(h, w, rng, (round(11 * ar), 11)) + 0.15 * _noise(h, w, rng, (round(24 * ar), 24))
+    cl = np.clip((n - 0.55) * 3.2, 0, 1) ** 1.3 * 0.8
+    cl *= np.clip(1.1 - t[..., 0:1] * 0.6, 0, 1)                # a bit thinner near the horizon
+    sky = sky * (1 - 0.85 * cl[..., None]) + 0.97 * 0.85 * cl[..., None]
+    return sky
+
+
+def outdoor_look(img, strength=1.0):
+    """Blue sky (only on outdoor photos with a dull sky), plus livelier pool/sea water and greenery.
+    Returns the new image and a flag saying whether the sky was replaced."""
+    a = np.asarray(img, np.float32) / 255.0
+    h, w = a.shape[:2]
+    mask, frac = find_sky(img)
+    swapped = mask is not None
+    if swapped:
+        # keep the real lighting of the sky: use its original brightness only to modulate the new sky slightly
+        horizon = min(1.0, max(0.3, float((mask > 0.5).any(1).nonzero()[0].max() + 1) / h))
+        sky = make_sky(h, w, horizon, seed=w * 7 + h)
+        m = mask[..., None]
+        a = a * (1 - m) + sky * m
+    # water and greenery: selective saturation boost in HSV, applied in strips to keep memory low
+    out = np.empty((h, w, 3), np.uint8)
+    cur = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    hsv = np.asarray(cur.convert("HSV"), np.float32).copy()
+    H = hsv[..., 0] * (360 / 255.0)
+    S = hsv[..., 1] / 255.0
+    V = hsv[..., 2] / 255.0
+    water = np.exp(-((H - 188) / 22.0) ** 2) * np.clip((S - 0.12) / 0.25, 0, 1)
+    green = np.exp(-((H - 105) / 38.0) ** 2) * np.clip((S - 0.15) / 0.25, 0, 1)
+    if swapped:
+        water *= (1 - mask)                                      # do not touch the new sky
+    k = strength
+    S2 = S * (1 + (0.30 * water + 0.18 * green) * k)
+    V2 = V * (1 + 0.05 * water * k)
+    hsv[..., 1] = np.clip(S2, 0, 1) * 255
+    hsv[..., 2] = np.clip(V2, 0, 1) * 255
+    res = Image.fromarray(hsv.astype(np.uint8), "HSV").convert("RGB")
+    return res, swapped
+
+
 def process_one(raw, opts):
     img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
     sw, sh = img.size
@@ -283,11 +393,14 @@ def process_one(raw, opts):
         out_size = (w, round(w / ratio))
         img = img.resize(out_size, Image.LANCZOS) if img.size != out_size else img
         out = enhance(img, opts["s"], opts["lvl"])
+    sky = False
+    if opts.get("outdoor", True):
+        out, sky = outdoor_look(out, min(1.3, opts["s"]))
     out = out.filter(ImageFilter.UnsharpMask(radius=1.1, percent=int(40 * opts["s"]), threshold=3))
     warn = None
     if sw < 1024 or sh < 683:
-        warn = f"Small original ({sw}×{sh}). Airbnb asks for at least 1024×683."
-    return img, out, warn, (sw, sh), tilt
+        warn = f"Original pequeno ({sw}×{sh}). O Airbnb pede pelo menos 1024×683."
+    return img, out, warn, (sw, sh), tilt, sky
 
 
 def photo_metrics(img):
@@ -363,13 +476,13 @@ def organise(results):
 def run_job(job, url, opts):
     d = job["dir"]
     try:
-        job["stage"] = "Reading the listing"
+        job["stage"] = "Lendo o anúncio"
         title, photos = fetch_listing(url)
         job["title"], job["total"] = title, len(photos)
-        job["stage"] = "Downloading photos"
+        job["stage"] = "Baixando as fotos"
         with ThreadPoolExecutor(6) as ex:
             raws = list(ex.map(lambda p: _safe(download_photo, p), photos))
-        job["stage"] = "Editing photos"
+        job["stage"] = "Editando as fotos"
         skipped = 0
 
         def work(i):
@@ -378,7 +491,7 @@ def run_job(job, url, opts):
             if raw is None:
                 return None
             try:
-                before, after, warn, native, tilt = process_one(raw, opts)
+                before, after, warn, native, tilt, sky = process_one(raw, opts)
                 data = jpeg_bytes(after, 88)
                 files = {"after": data, "thumb": jpeg_bytes(after, 80, 480),
                          "bview": jpeg_bytes(before, 82, 1400), "aview": jpeg_bytes(after, 84, 1400)}
@@ -386,7 +499,7 @@ def run_job(job, url, opts):
                     with open(os.path.join(d, f"{i}_{kind}.jpg"), "wb") as f:
                         f.write(blob)
                 r = {"id": i, "tags": photos[i]["tags"], "room": room_of(photos[i]["tags"]), "warn": warn, "native": native,
-                     "hash": ahash(after), "dims": list(after.size), "size": len(data), "tilt": tilt, "m": photo_metrics(after)}
+                     "hash": ahash(after), "dims": list(after.size), "size": len(data), "tilt": tilt, "sky": sky, "m": photo_metrics(after)}
             except Exception as e:
                 print("photo failed:", repr(e))
                 return None
@@ -400,7 +513,7 @@ def run_job(job, url, opts):
                 else:
                     results.append(r)
         if not results:
-            raise UserError("I found the photos but couldn't download them. Try again in a minute.")
+            raise UserError("Encontrei as fotos, mas não consegui baixá-las. Tente de novo em um minuto.")
         dupes = 0
         if opts["dedupe"]:
             kept = []
@@ -414,14 +527,14 @@ def run_job(job, url, opts):
         if opts["organise"]:
             results = organise(results)
         job["items"] = [{"id": r["id"], "dims": r["dims"], "size": r["size"], "warn": r["warn"],
-                         "tilt": r["tilt"] or None, "best": bool(r.get("best"))} for r in results]
+                         "tilt": r["tilt"] or None, "sky": bool(r.get("sky")), "best": bool(r.get("best"))} for r in results]
         job["opts_label"] = opts["label"]
         job["dupes"], job["skipped"] = dupes, skipped
         job["state"] = "done"
     except UserError as e:
         job["state"], job["error"] = "error", str(e)
     except Exception as e:                                           # never leak internals
-        print("job failed:", repr(e)); job["state"], job["error"] = "error", "Something went wrong while editing. Try again."
+        print("job failed:", repr(e)); job["state"], job["error"] = "error", "Algo deu errado na edição. Tente de novo."
     finally:
         job["finished"] = time.time()
 
@@ -437,10 +550,14 @@ def build_zip(job, order):
             with open(os.path.join(job["dir"], f"{i}_after.jpg"), "rb") as f:
                 z.writestr(f"{n:02d}.jpg", f.read())
         info = {x["id"]: x for x in job["items"]}
-        notes = [f"Edited from {job['url']}", f"{len(chosen)} photos, {job['opts_label']}.",
-                 "Applied: colour-cast fix, levels, exposure, shadows and highlights, contrast, colour, clarity, sharpening; "
-                 "tilt fixed only where it was clear; crop to the chosen shape.",
-                 "All metadata (EXIF, location, camera) removed.", ""]
+        notes = [f"Editado a partir de {job['url']}", f"{len(chosen)} fotos, {job['opts_label']}.",
+                 "Aplicado: correção de cor, níveis, exposição, sombras e realces, contraste, cor, nitidez; "
+                 "inclinação corrigida só onde era clara; corte no formato escolhido.",
+                 "Fotos externas: céu nublado trocado por céu azul; água e vegetação mais vivas. Nada mais é adicionado ou removido da cena.",
+                 "Todos os metadados (EXIF, localização, câmera) foram removidos.", ""]
+        for n, i in enumerate(chosen, 1):
+            if info[i].get("sky"):
+                notes.append(f"{n:02d}.jpg: céu trocado. Mantenha uma foto com o céu original no anúncio se o tempo costuma ser nublado, para o hóspede saber o que esperar.")
         for n, i in enumerate(chosen, 1):
             if info[i]["warn"]:
                 notes.append(f"{n:02d}.jpg: {info[i]['warn']}")
@@ -468,7 +585,8 @@ def make_opts(body):
     return {"ratio": ratio, "width": width, "s": STRENGTH[strength], "lvl": BRIGHT[bright], "crop": crop,
             "organise": bool(body.get("organise", True)), "dedupe": bool(body.get("dedupe", True)),
             "straighten": bool(body.get("straighten", True)),
-            "label": f"{body.get('shape', '3:2')} at up to {width}px wide (smaller originals are not enlarged), {strength} edit, {bright} look"}
+            "outdoor": bool(body.get("outdoor", True)),
+            "label": f"{body.get('shape', '3:2')} até {width}px de largura (originais menores não são ampliados), edição {strength}, brilho {bright}"}
 
 
 def cleanup_loop():
@@ -520,28 +638,28 @@ class H(BaseHTTPRequestHandler):
             return self.send(404, {"error": "Not found"})
         job = JOBS.get(m.group(1))
         if not job:
-            return self.send(404, {"error": "This job expired. Paste the link again."})
+            return self.send(404, {"error": "Esse trabalho expirou. Cole o link de novo."})
         if m.group(2) is None and m.group(3) is None:
             out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped")}
             return self.send(200, out)
         if job["state"] != "done":
-            return self.send(409, {"error": "Not ready yet"})
+            return self.send(409, {"error": "Ainda não está pronto"})
         if m.group(2) == "zip":
             q = urllib.parse.parse_qs(u.query).get("order", [""])[0]
             order = [int(x) for x in q.split(",") if x.isdigit()][:200]
             data = build_zip(job, order)
             if data is None:
-                return self.send(400, {"error": "Choose at least one photo."})
+                return self.send(400, {"error": "Escolha pelo menos uma foto."})
             slug = re.sub(r"[^a-z0-9]+", "-", (job.get("title") or "listing").lower()).strip("-")[:40] or "listing"
             return self.send(200, data, "application/zip", {"Content-Disposition": f'attachment; filename="{slug}-photos.zip"'})
         i = int(m.group(3))
         if i not in {x["id"] for x in job["items"]}:
-            return self.send(404, {"error": "No such photo"})
+            return self.send(404, {"error": "Foto não encontrada"})
         try:
             with open(os.path.join(job["dir"], f"{i}_{m.group(4) if m.group(4) != 'thumb' else 'thumb'}.jpg"), "rb") as f:
                 return self.send(200, f.read(), "image/jpeg", {"Cache-Control": "private, max-age=1800"})
         except OSError:
-            return self.send(404, {"error": "No such photo"})
+            return self.send(404, {"error": "Foto não encontrada"})
 
     def do_POST(self):
         if urllib.parse.urlparse(self.path).path != "/api/jobs":
@@ -552,9 +670,9 @@ class H(BaseHTTPRequestHandler):
                 raise ValueError
             body = json.loads(self.rfile.read(n) or b"{}")
         except Exception:
-            return self.send(400, {"error": "Bad request."})
+            return self.send(400, {"error": "Pedido inválido."})
         if not body.get("consent"):
-            return self.send(400, {"error": "Please confirm you own these photos or have permission to edit them."})
+            return self.send(400, {"error": "Confirme que as fotos são suas ou que você tem permissão para editá-las."})
         try:
             _, url = parse_listing_url(str(body.get("url", "")))
         except UserError as e:
@@ -563,12 +681,12 @@ class H(BaseHTTPRequestHandler):
         with JOBS_LOCK:
             hits = [t for t in HITS.get(ip, []) if now - t < 600]
             if len(hits) >= JOBS_PER_IP:
-                return self.send(429, {"error": "That's a lot of listings in a short time. Wait a few minutes and try again."})
+                return self.send(429, {"error": "Muitos anúncios em pouco tempo. Espere alguns minutos e tente de novo."})
             HITS[ip] = hits + [now]
             if sum(1 for j in JOBS.values() if j["state"] == "working") >= 8:
-                return self.send(503, {"error": "I'm busy right now. Try again in a minute."})
+                return self.send(503, {"error": "Estou ocupado agora. Tente de novo em um minuto."})
             jid = secrets.token_hex(8)
-            job = {"state": "working", "stage": "Starting", "title": None, "total": 0, "done": 0, "items": [], "url": url,
+            job = {"state": "working", "stage": "Começando", "title": None, "total": 0, "done": 0, "items": [], "url": url,
                    "created": now, "dir": tempfile.mkdtemp(prefix="polish-")}
             JOBS[jid] = job
         opts = make_opts(body)

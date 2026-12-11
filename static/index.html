@@ -3,202 +3,243 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Proofsheet · Airbnb photo polish</title>
+<title>__BRAND_NAME__ · __BRAND_TAGLINE__</title>
+<meta name="description" content="Paste your Airbnb listing link and get back one ZIP of cleaned-up, ordered photos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --stage:#5b6066; --stage-2:#4d5258; --stage-ink:#f4f5f6; --stage-dim:#cdd1d6;
-  --panel:#f2f3f5; --panel-2:#e4e6ea; --line:#cfd3d9;
-  --ink:#14171b; --dim:#555c66;
-  --accent:#0a5cff; --ok:#0b7a4b; --bad:#b3261e; --warn:#8a5a00;
+  --bg:#ffffff; --surface:#f4f6f9; --line:#e2e6ec; --ink:#0e1116; --muted:#566070;
+  --accent:__BRAND_COLOR__; --accent-ink:#ffffff; --ok:#0b7a4b; --bad:#b3261e; --warn:#8a5a00;
   --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{height:100%;margin:0}
-body{font-family:var(--font);color:var(--ink);background:var(--stage);display:grid;grid-template-columns:minmax(0,1fr) 360px;font-size:14px;line-height:1.4}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--font);color:var(--ink);background:var(--bg);font-size:16px;line-height:1.5}
 button,input{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stage :focus-visible{outline-color:#fff}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,white);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
 
-.stage{display:flex;flex-direction:column;min-height:100vh;color:var(--stage-ink);min-width:0}
-.top{position:sticky;top:0;z-index:5;background:var(--stage);padding:18px 28px 16px;border-bottom:1px solid rgba(255,255,255,.14)}
-.brand{font-weight:800;font-stretch:75%;font-size:26px;letter-spacing:-.01em;margin-bottom:12px}
-.brand small{font-weight:400;font-stretch:100%;font-size:13px;color:var(--stage-dim);margin-left:10px;letter-spacing:0}
-.linkrow{display:flex;gap:10px}
-.linkrow input[type=url]{flex:1;min-width:0;border:0;border-radius:8px;padding:14px 16px;font-size:16px;background:#fff;color:var(--ink)}
-.linkrow input::placeholder{color:#7a828d}
-.go{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:0 22px;font-weight:700;font-size:16px;cursor:pointer;white-space:nowrap}
-.go:disabled{background:#8d97a8;cursor:not-allowed}
-.consent{display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--stage-dim);font-size:13.5px;cursor:pointer}
-.consent input{margin-top:2px;width:16px;height:16px;accent-color:#fff;flex:none}
-.err{margin-top:12px;background:#fff;color:var(--bad);border-radius:6px;padding:9px 12px;font-weight:600}
-.progress{height:3px;background:rgba(255,255,255,.15);position:absolute;left:0;right:0;bottom:-1px;overflow:hidden}
-.progress i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
+header.site{padding:22px 0}
+.brand{font-weight:800;font-stretch:78%;font-size:26px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.brand i{display:block;width:22px;height:16px;border:3px solid var(--accent);border-radius:3px}
 
-.content{flex:1;padding:28px}
-.hero{min-height:calc(100vh - 230px);display:grid;place-items:center;text-align:center}
-.frames{width:min(320px,60vw);height:auto;display:block;margin:0 auto 24px}
-.frames rect{fill:none;stroke:rgba(255,255,255,.55);stroke-width:2;transition:stroke .2s,fill .2s}
-.frames rect.on{stroke:#fff;fill:rgba(255,255,255,.14);stroke-width:3}
-.frames text{fill:var(--stage-dim);font:12px var(--font)}
-.hero h1{font-size:36px;font-weight:700;font-stretch:80%;margin:0 0 10px;letter-spacing:-.01em;line-height:1.1}
-.hero p{margin:0 auto;color:var(--stage-dim);max-width:50ch;font-size:15px}
-.hero p+p{margin-top:8px}
+/* ---------- start ---------- */
+.start{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:56px;align-items:center;padding-block:36px 72px;min-height:calc(100vh - 150px)}
+.start h1{font-size:clamp(36px,5.2vw,60px);line-height:1.02;font-weight:700;font-stretch:80%;letter-spacing:-.02em;margin:0 0 18px}
+.start p.lead{font-size:18px;color:var(--muted);max-width:46ch;margin:0 0 28px}
+.field{display:flex;gap:10px}
+.field input[type=url]{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;font-size:17px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.field input[type=url]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,white)}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:0 26px;font-weight:700;font-size:17px;cursor:pointer;white-space:nowrap}
+.primary:hover{filter:brightness(1.07)}
+.primary:disabled,.primary[aria-disabled=true]{background:#b4bccb;cursor:not-allowed;pointer-events:none}
+.consent{display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:14.5px;cursor:pointer}
+.consent input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent);flex:none}
+.err{margin-top:14px;background:#fdecea;color:var(--bad);border-radius:10px;padding:11px 14px;font-weight:600}
 
-.working{min-height:calc(100vh - 230px);display:grid;place-items:center;text-align:center}
-.working h2{font-size:28px;font-weight:700;font-stretch:80%;margin:0 0 6px}
-.working p{margin:0;color:var(--stage-dim)}
+details.opts{margin-top:22px}
+details.opts summary{cursor:pointer;font-weight:600;color:var(--ink);list-style:none;display:inline-flex;gap:8px;align-items:center}
+details.opts summary::-webkit-details-marker{display:none}
+details.opts summary::after{content:"\25BE";font-size:15px;transition:transform .15s}
+details.opts[open] summary::after{transform:rotate(180deg)}
+.optgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px;margin-top:16px;padding:18px;background:var(--surface);border-radius:14px}
+.optgrid .full{grid-column:1/-1}
+.lbl{display:block;font-size:13.5px;color:var(--muted);margin-bottom:6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fff;border:1px solid var(--line);border-radius:9px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;padding:7px 6px;border-radius:6px;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+.chk{display:flex;gap:9px;align-items:center;font-size:14.5px;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--accent)}
+.optnote{font-size:13px;color:var(--muted);margin:0}
 
-.summary{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin-bottom:18px}
-.summary h2{margin:0;font-size:22px;font-weight:700;font-stretch:80%}
-.summary span{color:var(--stage-dim)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
-.tile{background:var(--stage-2);border-radius:4px;overflow:hidden}
-.pic{position:relative;aspect-ratio:3/2;background:#42464b;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
-.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.pic .before{opacity:0;transition:opacity .12s}
-.pic.showing .before{opacity:1}
-.pic .tag{position:absolute;left:8px;top:8px;background:rgba(20,23,27,.78);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px;opacity:0;transition:opacity .12s}
-.pic.showing .tag{opacity:1}
-.hint{position:absolute;right:8px;bottom:8px;background:rgba(20,23,27,.7);color:#fff;border-radius:99px;padding:2px 9px;font-size:12px}
-.pic.showing .hint{opacity:0}
-.meta{padding:9px 11px 11px;font-size:12.5px;display:flex;flex-direction:column;gap:2px}
-.meta b{font-weight:600}
-.meta .room{color:var(--stage-dim)}
-.meta .warn{color:#ffd48a}
+.art{justify-self:center;width:min(380px,100%)}
+.art svg{width:100%;height:auto;display:block}
+.art rect{fill:none;stroke:var(--ink);stroke-width:2;opacity:.18;transition:opacity .2s,fill .2s}
+.art rect.on{opacity:1;stroke:var(--accent);stroke-width:3;fill:color-mix(in srgb,var(--accent) 7%,white)}
+.art text{font:500 13px var(--font);fill:var(--muted)}
 
-.panel{background:var(--panel);height:100vh;position:sticky;top:0;overflow-y:auto;padding:0 22px;border-left:1px solid #000}
-.panel section{padding:18px 0;border-bottom:1px solid var(--line)}
-.panel h2{font-size:16px;font-weight:700;margin:0 0 12px;font-stretch:85%}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel-2);border-radius:7px;padding:3px;gap:3px}
-.seg button{border:0;background:transparent;padding:7px 4px;border-radius:5px;cursor:pointer;font-weight:500;white-space:nowrap}
-.seg button[aria-pressed=true]{background:#fff;box-shadow:0 0 0 1px var(--line);font-weight:700}
-.lbl{display:block;color:var(--dim);margin:12px 0 6px}
-.lbl:first-child{margin-top:0}
-.chk{display:flex;gap:10px;align-items:flex-start;margin-top:10px;cursor:pointer}
-.chk input{margin-top:2px;width:16px;height:16px;accent-color:var(--accent);flex:none}
-.chk small{display:block;color:var(--dim);font-size:12.5px}
-.list{margin:0;padding-left:18px;color:var(--dim);font-size:13px}
-.list li{margin:3px 0}
-.cta{position:sticky;bottom:0;background:var(--panel);padding:14px 0 18px;box-shadow:0 -10px 12px -6px var(--panel)}
-.dl{display:block;text-align:center;text-decoration:none;width:100%;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:14px;font-weight:700;font-size:16px;cursor:pointer}
-.dl[aria-disabled=true]{background:#9aa3b2;pointer-events:none}
-.status{margin:8px 0 0;font-size:12.5px;color:var(--dim);min-height:1.4em}
+/* ---------- working ---------- */
+.working{min-height:60vh;display:grid;place-items:center;text-align:center;padding-block:40px}
+.working h2{font-size:34px;font-weight:700;font-stretch:80%;margin:0 0 6px}
+.working p{margin:0;color:var(--muted)}
+.track{width:min(420px,80vw);height:6px;background:var(--surface);border-radius:99px;margin:22px auto 0;overflow:hidden}
+.track i{display:block;height:100%;width:6%;background:var(--accent);border-radius:99px;transition:width .4s}
 
-@media (max-width:900px){
-  body{grid-template-columns:1fr}
-  .panel{position:static;height:auto;border-left:0}
-  .linkrow{flex-direction:column}.go{padding:13px}
-  .hero h1{font-size:28px}
+/* ---------- results ---------- */
+.bar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;gap:16px;align-items:center;padding-top:12px;padding-bottom:12px}
+.bar .t{min-width:0;margin-right:auto}
+.bar h2{margin:0;font-size:20px;font-weight:700;font-stretch:82%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .sub{color:var(--muted);font-size:13.5px}
+.dl{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 22px;font-size:16px;border-radius:11px}
+.again{background:none;border:1px solid var(--line);border-radius:11px;padding:11px 16px;cursor:pointer;font-weight:600}
+.again:hover{background:var(--surface)}
+.suggest{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--accent) 8%,white);border:1px solid color-mix(in srgb,var(--accent) 25%,white);border-radius:12px;padding:12px 16px;margin:20px 0 0}
+.suggest span{flex:1;min-width:200px}
+.suggest button{border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.suggest .yes{background:var(--accent);color:#fff}
+.suggest .no{background:transparent;color:var(--muted)}
+
+.viewer{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:22px auto 14px;max-width:860px}
+.cmp{position:relative;aspect-ratio:3/2;border-radius:14px;overflow:hidden;background:var(--surface);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize;--x:50%}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.cmp .b{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.cmp .handle{position:absolute;top:0;bottom:0;left:var(--x);width:44px;margin-left:-22px;display:grid;place-items:center;outline-offset:-4px}
+.cmp .handle::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.cmp .handle b{position:relative;width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.28);display:grid;place-items:center;font-size:14px;letter-spacing:-2px;color:var(--ink)}
+.cmp .lab{position:absolute;top:12px;padding:3px 11px;border-radius:99px;background:rgba(14,17,22,.72);color:#fff;font-size:13px;font-weight:600}
+.cmp .lab.l{left:12px}.cmp .lab.r{right:12px}
+.vtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vtools button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;font-weight:600;font-size:14.5px;cursor:pointer}
+.vtools button:hover:not(:disabled){background:var(--surface)}
+.vtools button:disabled{opacity:.4;cursor:not-allowed}
+.vtools .spacer{margin-left:auto}
+.vinfo{color:var(--muted);font-size:14px;display:flex;gap:6px 16px;flex-wrap:wrap}
+.vinfo .warn{color:var(--warn);font-weight:600}
+.vinfo .good{color:var(--ok);font-weight:600}
+
+.hint{color:var(--muted);font-size:14px;margin:26px 0 12px}
+.thumbs,.hint{max-width:860px;margin-left:auto;margin-right:auto}
+.thumbs{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding-bottom:80px}
+.th{position:relative;border-radius:10px;overflow:hidden;background:var(--surface);aspect-ratio:3/2;cursor:grab;border:3px solid transparent;transition:border-color .12s,opacity .12s}
+.th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.th[aria-current=true]{border-color:var(--accent)}
+.th.removed{opacity:.35}
+.th.over{border-color:var(--ink)}
+.th .no{position:absolute;left:6px;top:6px;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:rgba(14,17,22,.78);color:#fff;font-size:12.5px;font-weight:700;display:grid;place-items:center}
+.th .chip{position:absolute;left:6px;bottom:6px;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-size:12px;font-weight:700}
+.th .chip.alt{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.th .x{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--ink);font-size:15px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s}
+.th:hover .x,.th .x:focus-visible,.th.removed .x{opacity:1}
+.th button.pick{position:absolute;inset:0;border:0;background:transparent;cursor:pointer;padding:0}
+
+@media (max-width:860px){
+  .start{grid-template-columns:1fr;gap:28px;padding-block-start:12px;min-height:0}
+  .art{order:-1;width:min(260px,70%)}
+  .field{flex-direction:column}.primary{padding:15px}
+  .optgrid{grid-template-columns:1fr}
+  .bar .wrap{flex-wrap:wrap}
+  .again{display:none}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 
-<main class="stage">
-  <header class="top">
-    <div class="brand">Proofsheet<small>Airbnb photo polish</small></div>
-    <form class="linkrow" id="form" novalidate>
-      <input type="url" id="url" placeholder="Paste your listing link, like airbnb.com/rooms/123456789" aria-label="Airbnb listing link" autocomplete="off" spellcheck="false">
-      <button class="go" id="go" type="submit">Edit photos</button>
-    </form>
-    <label class="consent"><input type="checkbox" id="consent"><span>These are my listing's photos, or I have permission to edit them.</span></label>
-    <div class="err" id="err" role="alert" hidden></div>
-    <div class="progress"><i id="bar"></i></div>
-  </header>
+<header class="site"><div class="wrap"><div class="brand"><i aria-hidden="true"></i>__BRAND_NAME__</div></div></header>
 
-  <div class="content">
-    <section class="hero" id="hero">
-      <div>
-        <svg class="frames" viewBox="0 0 320 240" aria-hidden="true">
-          <rect id="fr-16:9" x="10" y="45" width="300" height="169" rx="2"/>
-          <rect id="fr-3:2" x="23" y="30" width="274" height="183" rx="2" class="on"/>
-          <rect id="fr-4:3" x="34" y="14" width="252" height="189" rx="2"/>
-          <text x="160" y="115" text-anchor="middle">3:2 is the default</text>
-        </svg>
-        <h1>Paste your link. Get back photos that look their best.</h1>
-        <p>I fetch every photo from the listing, fix the colour and light, crop them to a clean shape, put the rooms in order and hand you one ZIP.</p>
-        <p>Nothing is posted to Airbnb. You upload the ZIP yourself.</p>
+<main>
+  <!-- start -->
+  <section class="wrap start" id="start">
+    <div>
+      <h1>Paste your listing link. Get back photos that look professional.</h1>
+      <p class="lead">We fetch every photo from your Airbnb listing, fix the light and colour, straighten clear tilts, crop them to a clean shape and hand you one ZIP.</p>
+      <form id="form" novalidate>
+        <div class="field">
+          <input type="url" id="url" placeholder="airbnb.com/rooms/123456789" aria-label="Airbnb listing link" autocomplete="off" spellcheck="false">
+          <button class="primary" id="go" type="submit">Polish photos</button>
+        </div>
+        <label class="consent"><input type="checkbox" id="consent"><span>These are my listing's photos, or I have permission to edit them.</span></label>
+        <div class="err" id="err" role="alert" hidden></div>
+        <details class="opts">
+          <summary>Options</summary>
+          <div class="optgrid">
+            <div><span class="lbl">Photo shape</span><div class="seg" id="shape"><button type="button" data-v="3:2" aria-pressed="true">3:2</button><button type="button" data-v="4:3" aria-pressed="false">4:3</button><button type="button" data-v="16:9" aria-pressed="false">16:9</button></div></div>
+            <div><span class="lbl">Width in pixels</span><div class="seg" id="width"><button type="button" data-v="1920" aria-pressed="true">1920</button><button type="button" data-v="1600" aria-pressed="false">1600</button><button type="button" data-v="1280" aria-pressed="false">1280</button></div></div>
+            <div><span class="lbl">Edit strength</span><div class="seg" id="strength"><button type="button" data-v="subtle" aria-pressed="false">Subtle</button><button type="button" data-v="balanced" aria-pressed="true">Balanced</button><button type="button" data-v="vivid" aria-pressed="false">Vivid</button></div></div>
+            <div><span class="lbl">Brightness</span><div class="seg" id="bright"><button type="button" data-v="natural" aria-pressed="false">Natural</button><button type="button" data-v="brighter" aria-pressed="true">Brighter</button><button type="button" data-v="brightest" aria-pressed="false">Brightest</button></div></div>
+            <div><span class="lbl">Tall photos</span><div class="seg" id="tall"><button type="button" data-v="smart" aria-pressed="true">Smart crop</button><button type="button" data-v="blur" aria-pressed="false">Keep whole</button></div></div>
+            <label class="chk"><input type="checkbox" id="straighten" checked>Straighten clearly tilted photos</label>
+            <label class="chk"><input type="checkbox" id="dedupe" checked>Remove near-identical shots</label>
+            <label class="chk full"><input type="checkbox" id="organise" checked>Group photos by room (your cover stays first)</label>
+            <p class="optnote full">Photos are never enlarged. Originals smaller than Airbnb's minimum are flagged.</p>
+          </div>
+        </details>
+      </form>
+    </div>
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 380 300">
+        <rect id="fr-16:9" x="10" y="64" width="360" height="202.5" rx="4"/>
+        <rect id="fr-4:3" x="45" y="22" width="290" height="217.5" rx="4"/>
+        <rect id="fr-3:2" class="on" x="30" y="44" width="320" height="213" rx="4"/>
+        <text x="190" y="157" text-anchor="middle" id="frtext">3:2</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- working -->
+  <section class="wrap working" id="working" hidden>
+    <div>
+      <h2 id="wstage">Reading the listing</h2>
+      <p class="num" id="wcount">This takes about half a minute.</p>
+      <div class="track" role="progressbar" aria-label="Progress"><i id="bar"></i></div>
+    </div>
+  </section>
+
+  <!-- results -->
+  <section id="result" hidden>
+    <div class="bar"><div class="wrap">
+      <div class="t"><h2 id="rtitle"></h2><div class="sub num" id="rsub"></div></div>
+      <button class="again" id="again" type="button">Start over</button>
+      <a class="primary dl" id="dl" href="#" role="button" aria-disabled="true">Download ZIP</a>
+    </div></div>
+    <div class="wrap">
+      <div class="suggest" id="suggest" hidden>
+        <span id="suggestText"></span>
+        <button class="yes" id="suggestYes" type="button">Use as cover</button>
+        <button class="no" id="suggestNo" type="button">Keep mine</button>
       </div>
-    </section>
-
-    <section class="working" id="working" hidden>
-      <div>
-        <h2 id="wstage">Reading the listing</h2>
-        <p class="num" id="wcount"></p>
+      <div class="viewer">
+        <div class="cmp" id="cmp" aria-label="Before and after comparison">
+          <img class="a" id="imgA" alt="Polished photo">
+          <img class="b" id="imgB" alt="Original photo">
+          <span class="lab l">Original</span><span class="lab r">Polished</span>
+          <div class="handle" id="handle" role="slider" tabindex="0" aria-label="Compare original and polished" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><b><svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M14 2l4.5 5L14 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></b></div>
+        </div>
+        <div class="vtools">
+          <button id="prev" type="button">Previous</button>
+          <button id="next" type="button">Next</button>
+          <span class="spacer"></span>
+          <button id="cover" type="button">Make cover</button>
+          <button id="earlier" type="button">Move earlier</button>
+          <button id="later" type="button">Move later</button>
+          <button id="remove" type="button">Remove</button>
+        </div>
+        <div class="vinfo num" id="vinfo"></div>
       </div>
-    </section>
-
-    <section id="result" hidden>
-      <div class="summary"><h2 id="rtitle"></h2><span class="num" id="rsub"></span></div>
-      <div class="grid" id="grid"></div>
-    </section>
-  </div>
+      <p class="hint">Drag photos to reorder them, or use the buttons above. Removed photos are left out of the ZIP.</p>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+  </section>
 </main>
-
-<aside class="panel" aria-label="Edit settings">
-  <section>
-    <h2>Shape and size</h2>
-    <span class="lbl">Photo shape</span>
-    <div class="seg" id="shape"><button data-v="3:2" aria-pressed="true">3:2</button><button data-v="4:3" aria-pressed="false">4:3</button><button data-v="16:9" aria-pressed="false">16:9</button></div>
-    <span class="lbl">Width</span>
-    <div class="seg" id="width"><button data-v="1920" aria-pressed="true">1920</button><button data-v="1600" aria-pressed="false">1600</button><button data-v="1280" aria-pressed="false">1280</button></div>
-    <span class="lbl">Tall photos</span>
-    <div class="seg" id="tall"><button data-v="smart" aria-pressed="true">Smart crop</button><button data-v="blur" aria-pressed="false">Keep whole</button></div>
-  </section>
-  <section>
-    <h2>Look</h2>
-    <span class="lbl">Edit strength</span>
-    <div class="seg" id="strength"><button data-v="subtle" aria-pressed="false">Subtle</button><button data-v="balanced" aria-pressed="true">Balanced</button><button data-v="vivid" aria-pressed="false">Vivid</button></div>
-  </section>
-  <section>
-    <h2>Order</h2>
-    <label class="chk"><input type="checkbox" id="organise" checked><span>Group by room<small>Your cover photo stays first. Rooms are guessed from Airbnb's own labels, so check the order.</small></span></label>
-    <label class="chk"><input type="checkbox" id="dedupe" checked><span>Remove near-identical shots</span></label>
-  </section>
-  <section>
-    <h2>What gets edited</h2>
-    <ul class="list">
-      <li>Colour cast, black and white points</li>
-      <li>Brightness, contrast, colour</li>
-      <li>Crop, with the detail kept in frame</li>
-      <li>Light sharpening</li>
-      <li>All metadata removed</li>
-    </ul>
-  </section>
-  <div class="cta">
-    <a class="dl" id="dl" href="#" aria-disabled="true" role="button">Download ZIP</a>
-    <p class="status" id="status" aria-live="polite">Paste a link to begin.</p>
-  </div>
-</aside>
 
 <script>
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
-const S = { shape: '3:2', width: '1920', tall: 'smart', strength: 'balanced' };
+const S = { shape: '3:2', width: '1920', tall: 'smart', strength: 'balanced', bright: 'brighter' };
 let jobId = null, timer = null, busy = false;
+let photos = [], removed = new Set(), sel = 0, suggestedId = null, dismissed = false;
 
 function seg(id, key) {
   document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
     S[key] = b.dataset.v;
     document.querySelectorAll(`#${id} button`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    if (key === 'shape') document.querySelectorAll('.frames rect').forEach(r => r.classList.toggle('on', r.id === 'fr-' + S.shape));
-    changed();
+    if (key === 'shape') {
+      document.querySelectorAll('.art rect').forEach(r => r.classList.toggle('on', r.id === 'fr-' + S.shape));
+      $('#frtext').textContent = S.shape;
+    }
   });
 }
-seg('shape', 'shape'); seg('width', 'width'); seg('tall', 'tall'); seg('strength', 'strength');
-['organise', 'dedupe'].forEach(id => $('#' + id).onchange = changed);
-function changed() { if (jobId && !busy) $('#status').textContent = 'Settings changed. Press Edit photos to apply them.'; }
+seg('shape', 'shape'); seg('width', 'width'); seg('tall', 'tall'); seg('strength', 'strength'); seg('bright', 'bright');
 
-const show = which => { $('#hero').hidden = which !== 'hero'; $('#working').hidden = which !== 'working'; $('#result').hidden = which !== 'result'; };
+const show = w => { $('#start').hidden = w !== 'start'; $('#working').hidden = w !== 'working'; $('#result').hidden = w !== 'result'; window.scrollTo(0, 0); };
 const setErr = m => { $('#err').hidden = !m; $('#err').textContent = m || ''; };
-const setDl = href => { const a = $('#dl'); if (href) { a.href = href; a.setAttribute('aria-disabled', 'false'); } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); } };
 
 $('#form').onsubmit = async e => {
   e.preventDefault();
@@ -207,13 +248,12 @@ $('#form').onsubmit = async e => {
   const url = $('#url').value.trim();
   if (!url) { setErr('Paste your Airbnb listing link first.'); $('#url').focus(); return; }
   if (!$('#consent').checked) { setErr('Tick the box to confirm these are your photos, or that you have permission to edit them.'); return; }
-  busy = true; $('#go').disabled = true; setDl(null); jobId = null;
-  show('working'); $('#wstage').textContent = 'Reading the listing'; $('#wcount').textContent = ''; $('#bar').style.width = '4%';
-  $('#status').textContent = 'Working…';
+  busy = true; $('#go').disabled = true; jobId = null;
+  show('working'); $('#wstage').textContent = 'Reading the listing'; $('#wcount').textContent = 'This takes about half a minute.'; $('#bar').style.width = '6%';
   try {
     const r = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, consent: true, shape: S.shape, width: S.width, tall: S.tall, strength: S.strength,
-                             organise: $('#organise').checked, dedupe: $('#dedupe').checked }) });
+      body: JSON.stringify({ url, consent: true, shape: S.shape, width: S.width, tall: S.tall, strength: S.strength, bright: S.bright,
+        organise: $('#organise').checked, dedupe: $('#dedupe').checked, straighten: $('#straighten').checked }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Something went wrong.');
     jobId = j.id; poll();
@@ -221,19 +261,18 @@ $('#form').onsubmit = async e => {
 };
 
 function fail(msg) {
-  busy = false; $('#go').disabled = false; clearTimeout(timer); $('#bar').style.width = '0';
-  show(jobId && document.querySelector('#grid').children.length ? 'result' : 'hero');
-  setErr(msg); $('#status').textContent = 'Paste a link to begin.';
+  busy = false; $('#go').disabled = false; clearTimeout(timer);
+  show('start'); setErr(msg);
 }
 
 async function poll() {
   try {
     const r = await fetch('/api/jobs/' + jobId); const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Lost track of the job. Paste the link again.');
-    if (j.state === 'error') { jobId = null; return fail(j.error); }
+    if (j.state === 'error') return fail(j.error);
     if (j.state === 'working') {
       $('#wstage').textContent = j.stage || 'Working';
-      $('#wcount').textContent = j.total ? (j.stage === 'Editing photos' ? `${j.done} of ${j.total} photos edited` : `${j.total} photos found`) : '';
+      $('#wcount').textContent = j.total ? (j.stage === 'Editing photos' ? `${j.done} of ${j.total} photos edited` : `${j.total} photos found`) : 'This takes about half a minute.';
       const f = j.total ? (j.stage === 'Downloading photos' ? .25 : j.stage === 'Editing photos' ? .3 + .65 * j.done / j.total : .95) : .08;
       $('#bar').style.width = (f * 100) + '%';
       timer = setTimeout(poll, 700); return;
@@ -242,40 +281,102 @@ async function poll() {
   } catch (err) { fail(err.message); }
 }
 
+/* ---------- results ---------- */
+const img = (id, k) => `/api/jobs/${jobId}/img/${id}/${k}`;
+const kept = () => photos.filter(p => !removed.has(p.id));
+
 function finish(j) {
-  busy = false; $('#go').disabled = false; $('#bar').style.width = '100%'; setTimeout(() => $('#bar').style.width = '0', 500);
+  busy = false; $('#go').disabled = false;
+  photos = j.items; removed = new Set(); sel = 0; dismissed = false;
+  const best = photos.find(p => p.best); suggestedId = best ? best.id : null;
   $('#rtitle').textContent = j.title;
-  const bits = [`${j.items.length} photos`];
-  if (j.dupes) bits.push(`${j.dupes} near-identical removed`);
-  if (j.skipped) bits.push(`${j.skipped} could not be downloaded`);
-  const mb = j.items.reduce((a, i) => a + i.size, 0) / 1048576;
-  bits.push(`${mb.toFixed(1)} MB`);
-  $('#rsub').textContent = bits.join(' · ');
-  const grid = $('#grid'); grid.textContent = '';
-  j.items.forEach(it => {
-    const t = document.createElement('div'); t.className = 'tile';
-    const pic = document.createElement('div'); pic.className = 'pic'; pic.tabIndex = 0;
-    pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', `${it.name}. Hold to see the original.`);
-    const a = new Image(); a.src = `/api/jobs/${jobId}/thumb/${it.n - 1}/after`; a.alt = '';
-    const b = new Image(); b.src = `/api/jobs/${jobId}/thumb/${it.n - 1}/before`; b.alt = ''; b.className = 'before';
-    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Original';
-    const hint = document.createElement('span'); hint.className = 'hint'; hint.textContent = 'Hold for original';
-    pic.append(a, b, tag, hint);
-    const on = () => pic.classList.add('showing'), off = () => pic.classList.remove('showing');
-    pic.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => pic.addEventListener(ev, off));
-    pic.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); on(); } });
-    pic.addEventListener('keyup', off); pic.addEventListener('blur', off);
-    const m = document.createElement('div'); m.className = 'meta';
-    const nm = document.createElement('b'); nm.textContent = it.name;
-    const rm = document.createElement('span'); rm.className = 'room num'; rm.textContent = `${it.dims[0]}×${it.dims[1]} · ${(it.size / 1024).toFixed(0)} KB`;
-    m.append(nm, rm);
-    if (it.warn) { const w = document.createElement('span'); w.className = 'warn'; w.textContent = it.warn; m.append(w); }
-    t.append(pic, m); grid.append(t);
-  });
   show('result');
-  setDl(`/api/jobs/${jobId}/zip`);
-  $('#status').textContent = `${j.items.length} photos ready. The link stays available for 30 minutes.`;
+  renderAll();
+  const info = [`${photos.length} photos`];
+  if (j.dupes) info.push(`${j.dupes} near-identical removed`);
+  if (j.skipped) info.push(`${j.skipped} could not be downloaded`);
+  $('#rsub').dataset.base = info.join(' · ');
+  renderAll();
 }
+
+function renderAll() { renderThumbs(); renderViewer(); renderBar(); renderSuggest(); }
+
+function renderBar() {
+  const k = kept();
+  $('#rsub').textContent = ($('#rsub').dataset.base || '') + ` · ${k.length} in the ZIP`;
+  const a = $('#dl');
+  a.textContent = `Download ZIP (${k.length})`;
+  if (k.length) { a.href = `/api/jobs/${jobId}/zip?order=${k.map(p => p.id).join(',')}`; a.setAttribute('aria-disabled', 'false'); }
+  else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
+}
+
+function renderSuggest() {
+  const k = kept(), box = $('#suggest');
+  const show = suggestedId != null && !dismissed && k.length && k[0].id !== suggestedId && k.some(p => p.id === suggestedId);
+  box.hidden = !show;
+  if (show) $('#suggestText').textContent = `Suggested cover: photo ${photos.indexOf(photos.find(p => p.id === suggestedId)) + 1}. It's the sharpest, best-lit, most colourful of the set.`;
+}
+$('#suggestYes').onclick = () => { const i = photos.findIndex(p => p.id === suggestedId); if (i > -1) { removed.delete(suggestedId); move(i, 0); sel = 0; } renderAll(); };
+$('#suggestNo').onclick = () => { dismissed = true; renderSuggest(); };
+
+function renderThumbs() {
+  const box = $('#thumbs'); box.textContent = '';
+  const coverId = (kept()[0] || {}).id;
+  photos.forEach((p, i) => {
+    const d = document.createElement('div'); d.className = 'th' + (removed.has(p.id) ? ' removed' : ''); d.draggable = true; d.dataset.i = i;
+    if (i === sel) d.setAttribute('aria-current', 'true');
+    const im = new Image(); im.src = img(p.id, 'thumb'); im.alt = ''; im.loading = 'lazy';
+    const pick = document.createElement('button'); pick.className = 'pick'; pick.type = 'button'; pick.setAttribute('aria-label', `Show photo ${i + 1}`);
+    pick.onclick = () => { sel = i; renderThumbs(); renderViewer(); };
+    const no = document.createElement('span'); no.className = 'no'; no.textContent = i + 1;
+    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = removed.has(p.id) ? '+' : '×';
+    x.setAttribute('aria-label', removed.has(p.id) ? `Restore photo ${i + 1}` : `Remove photo ${i + 1}`);
+    x.onclick = ev => { ev.stopPropagation(); toggleRemove(i); };
+    d.append(im, pick, no, x);
+    if (p.id === coverId && !removed.has(p.id)) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = 'Cover'; d.append(c); }
+    else if (p.id === suggestedId && !removed.has(p.id)) { const c = document.createElement('span'); c.className = 'chip alt'; c.textContent = 'Suggested cover'; d.append(c); }
+    d.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.effectAllowed = 'move'; });
+    d.addEventListener('dragover', e => { e.preventDefault(); d.classList.add('over'); });
+    d.addEventListener('dragleave', () => d.classList.remove('over'));
+    d.addEventListener('drop', e => { e.preventDefault(); const from = +e.dataTransfer.getData('text/plain'); if (!Number.isNaN(from)) { const cur = photos[sel]; move(from, i); sel = photos.indexOf(cur); renderAll(); } });
+    box.append(d);
+  });
+}
+
+function move(from, to) { if (from === to || to < 0 || to >= photos.length) return; const [p] = photos.splice(from, 1); photos.splice(to, 0, p); }
+function toggleRemove(i) { const id = photos[i].id; removed.has(id) ? removed.delete(id) : removed.add(id); renderAll(); }
+
+function renderViewer() {
+  const p = photos[sel]; if (!p) return;
+  $('#imgA').src = img(p.id, 'aview'); $('#imgB').src = img(p.id, 'bview');
+  const gone = removed.has(p.id), first = kept()[0] && kept()[0].id === p.id;
+  $('#prev').disabled = sel === 0; $('#next').disabled = sel === photos.length - 1;
+  $('#earlier').disabled = sel === 0; $('#later').disabled = sel === photos.length - 1;
+  $('#cover').disabled = first && !gone; $('#remove').textContent = gone ? 'Restore' : 'Remove';
+  const v = $('#vinfo'); v.textContent = '';
+  const add = (t, c) => { const s = document.createElement('span'); s.textContent = t; if (c) s.className = c; v.append(s); };
+  add(`Photo ${sel + 1} of ${photos.length}`); add(`${p.dims[0]}×${p.dims[1]} · ${(p.size / 1024).toFixed(0)} KB`);
+  if (p.tilt) add(`Straightened by ${Math.abs(p.tilt).toFixed(1)}°`, 'good');
+  if (p.best) add('Strongest photo in the set', 'good');
+  if (p.warn) add(p.warn, 'warn');
+  if (gone) add('Not in the ZIP', 'warn');
+}
+const go = d => { sel = Math.max(0, Math.min(photos.length - 1, sel + d)); renderThumbs(); renderViewer(); };
+$('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
+$('#earlier').onclick = () => { move(sel, sel - 1); sel--; renderAll(); };
+$('#later').onclick = () => { move(sel, sel + 1); sel++; renderAll(); };
+$('#cover').onclick = () => { removed.delete(photos[sel].id); move(sel, 0); sel = 0; renderAll(); };
+$('#remove').onclick = () => toggleRemove(sel);
+$('#again').onclick = () => { show('start'); };
+document.addEventListener('keydown', e => { if ($('#result').hidden || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || document.activeElement.id === 'handle') return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+
+/* before/after slider */
+const cmp = $('#cmp'), handle = $('#handle');
+function setX(pct) { pct = Math.max(0, Math.min(100, pct)); cmp.style.setProperty('--x', pct + '%'); handle.setAttribute('aria-valuenow', Math.round(pct)); }
+function fromEvent(e) { const r = cmp.getBoundingClientRect(); setX((e.clientX - r.left) / r.width * 100); }
+cmp.addEventListener('pointerdown', e => { cmp.setPointerCapture(e.pointerId); fromEvent(e); });
+cmp.addEventListener('pointermove', e => { if (cmp.hasPointerCapture(e.pointerId)) fromEvent(e); });
+handle.addEventListener('keydown', e => { const v = +handle.getAttribute('aria-valuenow'); if (e.key === 'ArrowLeft') { e.preventDefault(); setX(v - 5); } if (e.key === 'ArrowRight') { e.preventDefault(); setX(v + 5); } });
 })();
 </script>
 </body>

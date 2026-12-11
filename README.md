@@ -17,12 +17,19 @@ It needs a server, because the page can't read Airbnb from the browser. Any host
 Settings (environment variables): PORT, WORKERS (photos edited at once, default 2; the Dockerfile sets 1 for small hosts), MAX_PHOTOS (default 60), JOBS_PER_IP (default 6 per 10 minutes),
 MAX_CONCURRENT_JOBS (default 2), TRUST_PROXY=1 when running behind a proxy so limits count real visitors.
 
+## Your branding
+Set these environment variables (on Render: Environment tab) and redeploy:
+BRAND_NAME (shown in the header and tab title, default "Listing Polish"), BRAND_TAGLINE, BRAND_COLOR (hex, e.g. #1f5eff).
+
 ## What it does
 1. Accepts only airbnb.com/rooms/<id> links (nothing else is fetched).
 2. Reads the listing page, downloads each photo at the largest size it really has (small photos are never enlarged).
-3. Fixes colour cast, levels, exposure, contrast and colour; crops to 3:2 / 4:3 / 16:9 keeping the detail in frame
-   (or keeps the whole photo on a blurred backdrop); light sharpening.
-4. Keeps the cover photo first, groups the rest by room, drops near-identical shots.
+3. Brightens the room while pulling bright windows down so the view outside stays visible (Natural / Brighter / Brightest).
+   Fixes colour cast, levels, exposure, shadows and highlights, contrast, colour and clarity; straightens photos only when
+   the tilt is clear (a cautious detector: level shots are never touched); crops to 3:2 / 4:3 / 16:9 keeping the detail
+   in frame (or keeps the whole photo on a blurred backdrop); light sharpening.
+4. Keeps the cover photo first, groups the rest by room, drops near-identical shots, and suggests the strongest photo
+   as cover. The results page lets people compare before/after, reorder, remove and choose the cover before downloading.
 5. Strips all metadata and returns a ZIP. Jobs are deleted after 30 minutes.
 
 ## Know before you launch

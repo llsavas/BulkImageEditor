@@ -200,6 +200,39 @@ details.opts[open] summary::after{transform:rotate(180deg)}
   .sticker{left:-6px;width:78px;height:78px;font-size:12px}
   .cmp-hero{box-shadow:9px 9px 0 var(--accent),0 20px 40px rgba(14,90,67,.2)}
 }
+/* ---------- working screen ---------- */
+.working{display:block;text-align:left;min-height:0;padding-block:36px 64px}
+.wgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:48px;align-items:center}
+.working h2{font-family:var(--serif);font-size:clamp(30px,4vw,46px);line-height:1.05;font-weight:800;color:var(--green);margin:0 0 10px;font-stretch:100%}
+.wsub{margin:0 0 18px;color:var(--muted);font-size:17px}
+.wchip{display:inline-flex;gap:8px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;font-size:15px;margin-bottom:20px;max-width:100%}
+.wchip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsteps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.wsteps li{display:flex;gap:12px;align-items:center;font-size:18px;font-weight:600;color:var(--green);animation:stepIn .35s ease both}
+.wsteps li.done{opacity:.72;font-weight:500}
+.wsteps .ic{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:15px}
+.wsteps li.done .ic{background:var(--green);color:#fff}
+.wsteps li.now .ic{border:3px solid color-mix(in srgb,var(--accent) 25%,white);border-top-color:var(--accent);animation:spin .8s linear infinite}
+.working .track{width:100%;margin:26px 0 0;height:8px;background:#fff;border:1px solid var(--line)}
+.working .track i{background:linear-gradient(90deg,var(--accent),var(--orange))}
+.wcard{position:relative;aspect-ratio:3/2;border-radius:28px;overflow:hidden;border:5px solid #fff;background:linear-gradient(110deg,#F6E3C8 30%,#FFF1DC 50%,#F6E3C8 70%);background-size:200% 100%;animation:shimmer 1.6s linear infinite;box-shadow:12px 12px 0 var(--accent),0 28px 56px rgba(14,90,67,.22)}
+.wcard.ready{animation:none;background:#eee}
+.wcard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s}
+.wcard.ready img{opacity:1}
+.wbadge{position:absolute;left:14px;top:14px;background:#fff;color:var(--green);font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
+.scan{position:absolute;top:0;bottom:0;width:26%;left:-30%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:scan 2.6s ease-in-out infinite;opacity:0}
+.wcard.ready .scan{opacity:1}
+.wstrip{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin-top:22px}
+.wstrip .t{aspect-ratio:1;border-radius:10px;overflow:hidden;background:#F1DDC0;position:relative}
+.wstrip .t img{width:100%;height:100%;object-fit:cover;display:block}
+.wstrip .t.first{box-shadow:0 0 0 3px var(--accent)}
+.wstrip .t.more{display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--green);color:#fff}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes scan{0%{left:-30%}100%{left:105%}}
+@keyframes stepIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:860px){.wgrid{grid-template-columns:1fr;gap:30px}.wcard{box-shadow:8px 8px 0 var(--accent),0 18px 36px rgba(14,90,67,.2)}.wsteps li{font-size:16.5px}}
+@media (prefers-reduced-motion:reduce){.wcard,.scan,.wsteps li,.wsteps li.now .ic{animation:none!important}.wsteps li.now .ic{border-top-color:var(--accent)}}
 </style>
 </head>
 <body>
@@ -295,10 +328,23 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 
   <!-- working -->
   <section class="wrap working" id="working" hidden>
-    <div>
-      <h2 id="wstage">Lendo o anúncio</h2>
-      <p class="num" id="wcount">Leva cerca de meio minuto.</p>
-      <div class="track" role="progressbar" aria-label="Progresso"><i id="bar"></i></div>
+    <div class="wgrid">
+      <div class="wleft">
+        <span class="pill">🌴 Preparando a sua capa</span>
+        <h2>Estamos cuidando da sua foto de capa</h2>
+        <p class="wsub">Leva cerca de 1 minuto. Pode deixar esta aba aberta.</p>
+        <div class="wchip" id="wchip" hidden><span aria-hidden="true">🔗</span><span id="wchipText"></span></div>
+        <ol class="wsteps" id="wsteps" aria-live="polite"></ol>
+        <div class="track" role="progressbar" aria-label="Progresso"><i id="bar"></i></div>
+      </div>
+      <div class="wright">
+        <div class="wcard" id="wcard">
+          <img id="wcover" alt="" hidden>
+          <span class="wbadge" id="wbadge" hidden>Sua capa</span>
+          <div class="scan" aria-hidden="true"></div>
+        </div>
+        <div class="wstrip" id="wstrip" aria-hidden="true"></div>
+      </div>
     </div>
   </section>
 
@@ -364,7 +410,7 @@ $('#form').onsubmit = async e => {
   if (!url) { setErr('Cole primeiro o link do seu anúncio no Airbnb.'); $('#url').focus(); return; }
   if (!$('#consent').checked) { setErr('Marque a caixa para confirmar que as fotos são suas ou que você tem permissão para editá-las.'); return; }
   busy = true; $('#go').disabled = true; jobId = null;
-  show('working'); $('#wstage').textContent = 'Lendo o anúncio'; $('#wcount').textContent = 'Leva cerca de meio minuto.'; $('#bar').style.width = '6%';
+  show('working'); resetWork();
   try {
     const r = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, consent: true }) });
@@ -379,18 +425,67 @@ function fail(msg) {
   show('start'); setErr(msg);
 }
 
+// ---- waiting screen: a live checklist of what is really happening (and what the AI is being asked to do)
+const STEPS = [
+  () => 'Lendo o seu anúncio…',
+  () => wTotal ? `${wTotal} fotos encontradas` : 'Procurando as fotos…',
+  () => 'Baixando a sua foto de capa…',
+  () => 'Preparando a foto para a IA…',
+  () => 'Clareando o ambiente e equilibrando a luz…',
+  () => 'Mantendo as cores fiéis ao seu espaço…',
+  () => 'Arrumando a cama e os detalhes…',
+  () => 'Pedindo para a IA não adicionar nem remover nada…',
+  () => 'Finalizando o seu antes e depois…',
+];
+let wIdx = -1, wTotal = 0, aiStart = 0, coverSet = false, stripSet = false;
+function resetWork() {
+  wIdx = -1; wTotal = 0; aiStart = 0; coverSet = false; stripSet = false;
+  $('#wsteps').textContent = ''; $('#wcard').classList.remove('ready'); $('#wcover').hidden = true; $('#wcover').removeAttribute('src');
+  $('#wbadge').hidden = true; $('#wstrip').textContent = ''; $('#wchip').hidden = true; $('#bar').style.width = '4%';
+  setStep(0);
+}
+function setStep(i) {
+  i = Math.min(i, STEPS.length - 1);
+  if (i <= wIdx) return;
+  wIdx = i;
+  const ol = $('#wsteps'); ol.textContent = '';
+  for (let k = 0; k <= wIdx; k++) {
+    const li = document.createElement('li'); li.className = k < wIdx ? 'done' : 'now';
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = k < wIdx ? '✓' : '';
+    const tx = document.createElement('span'); tx.textContent = STEPS[k]();
+    li.append(ic, tx); if (k < wIdx - 0) li.style.animation = 'none'; ol.append(li);
+  }
+  $('#bar').style.width = Math.round((wIdx + 1) / STEPS.length * 100) + '%';
+}
+function updateWork(j) {
+  if (j.title && $('#wchip').hidden) { $('#wchipText').textContent = j.title; $('#wchip').hidden = false; }
+  if (j.total) wTotal = j.total;
+  if (j.stage === 'Baixando as fotos') setStep(wTotal ? 2 : 0);
+  else if (j.stage === 'Editando as fotos') setStep(3);
+  else if (j.stage === 'Arrumando a primeira foto com IA') {
+    if (!aiStart) aiStart = Date.now();
+    setStep(4 + Math.min(4, Math.floor((Date.now() - aiStart) / 7000)));
+  }
+  if (j.items && j.items.length && j.free_id != null) {
+    if (!coverSet) {
+      coverSet = true; const c = $('#wcover');
+      c.onload = () => { $('#wcard').classList.add('ready'); $('#wbadge').hidden = false; };
+      c.src = `/api/jobs/${jobId}/img/${j.free_id}/aview`; c.hidden = false;
+    }
+    if (!stripSet) {
+      stripSet = true; const st = $('#wstrip'); const shown = j.items.slice(0, 9);
+      shown.forEach((it, n) => { const t = document.createElement('div'); t.className = 't' + (n === 0 ? ' first' : ''); const im = new Image(); im.alt = ''; im.src = `/api/jobs/${jobId}/img/${it.id}/thumb`; t.append(im); st.append(t); });
+      if (j.items.length > 9) { const m = document.createElement('div'); m.className = 't more'; m.textContent = '+' + (j.items.length - 9); st.append(m); }
+    }
+  }
+}
+
 async function poll() {
   try {
     const r = await fetch('/api/jobs/' + jobId); const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Perdi o trabalho. Cole o link de novo.');
     if (j.state === 'error') return fail(j.error);
-    if (j.state === 'working') {
-      $('#wstage').textContent = j.stage || 'Trabalhando';
-      $('#wcount').textContent = j.total ? (j.stage === 'Editando as fotos' ? 'Editando a primeira foto' : j.stage === 'Arrumando a primeira foto com IA' ? 'A IA pode levar até 1 minuto' : `${j.total} fotos encontradas`) : 'Leva cerca de meio minuto.';
-      const f = j.total ? (j.stage === 'Baixando as fotos' ? .25 : j.stage === 'Editando as fotos' ? .55 : .8) : .08;
-      $('#bar').style.width = (f * 100) + '%';
-      timer = setTimeout(poll, 700); return;
-    }
+    if (j.state === 'working') { updateWork(j); timer = setTimeout(poll, 700); return; }
     finish(j);
   } catch (err) { fail(err.message); }
 }

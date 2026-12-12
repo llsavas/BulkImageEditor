@@ -833,7 +833,7 @@ class H(BaseHTTPRequestHandler):
         if m.group(2) is None and m.group(3) is None:
             out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error")}
             return self.send(200, out)
-        if job["state"] != "done":
+        if job["state"] != "done" and m.group(2) == "zip":
             return self.send(409, {"error": "Ainda não está pronto"})
         if m.group(2) == "zip":
             q = urllib.parse.parse_qs(u.query).get("order", [""])[0]

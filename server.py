@@ -282,15 +282,16 @@ TIDY_SLOTS = threading.Semaphore(3)
 TIDY_FREE_HITS = {}
 TIDY_PROMPT = ("Retouch this short-term rental listing photo like a top professional real-estate photographer who blends exposures (HDR style). "
                "Same room, same camera angle, same furniture, decor, layout and finishes. The result must look clearly brighter, cleaner and fresher than the input.\n"
-               "EXPOSURE AND COLOUR (be bold): raise the exposure strongly so the room looks bright, airy and high-key; lift the shadows; make ceilings and white walls "
-               "clean bright white and painted walls a clean light tone; remove any blue, yellow or orange colour cast coming from artificial lights so whites are truly white "
-               "and the overall colour temperature is neutral daylight; make bed linen crisp and clean in its real colour; keep the real colours of sofas, headboards and decor "
-               "(do not turn them grey), keep floors light and clean.\n"
+               "EXPOSURE (be bold): raise the exposure strongly so the room looks bright, airy and high-key; lift the shadows; make ceilings and white walls clean bright white "
+               "and painted walls a clean light tone; remove the blue, yellow or orange colour cast that artificial lights put on walls, ceiling and floor so the overall colour temperature "
+               "is neutral daylight; keep floors light and clean.\n"
+               "FABRICS AND OBJECTS KEEP THEIR EXACT ORIGINAL COLOURS: bed linen, sheets, duvet, pillows, towels, sofa, headboard, cushions, curtains, rugs and decor must stay the same hue and tone as in the input. "
+               "Never whiten, recolour or desaturate any fabric: a lavender pillow stays lavender, a taupe duvet stays taupe. Only smooth them and expose them naturally.\n"
                "WINDOWS: keep EXACTLY the same view outside, with the same buildings, trees and sky shapes. Only balance the exposure so that view is not blown out. "
                "Never redraw, replace or invent what is seen through windows or mirrors.\n"
                "TIDY: the bed must look hotel-made: the duvet and sheets completely flat, smooth and tight with no wrinkles or creases, pillows plumped and aligned; remove small loose clutter (cables, bottles, papers, trash, personal items); "
                "keep all vertical lines straight.\n"
-               "DO NOT: add, replace or remove furniture, people, artwork, appliances or any permanent item; add objects; change the layout or the view; turn on screens or lights "
+               "DO NOT: add, replace or remove furniture, people, artwork, appliances or any permanent item; add objects; change the colour of any fabric or object; change the layout or the view; turn on screens or lights "
                "that are off; add text, watermarks or borders. It must stay photorealistic and truthful to what a guest will find. Return only the edited photo, same aspect ratio, "
                "at the highest resolution you can.")
 
@@ -422,7 +423,10 @@ def ai_tidy(jpeg):
 
 def do_tidy(job, i):
     """AI-tidy one photo of a finished job. Raises UserError with a message that is safe to show."""
-    with open(os.path.join(job["dir"], f"{i}_after.jpg"), "rb") as f:
+    src_path = os.path.join(job["dir"], f"{i}_before.jpg")
+    if not os.path.exists(src_path):
+        src_path = os.path.join(job["dir"], f"{i}_after.jpg")
+    with open(src_path, "rb") as f:
         src = f.read()
     ref = Image.open(io.BytesIO(src))
     with TIDY_SLOTS:
@@ -694,7 +698,7 @@ def run_job(job, url, opts):
         before, after, warn, native, tilt, sky = process_one(first_raw, opts)
         first_raw = None
         data = jpeg_bytes(after, 88)
-        files = {"after": data, "thumb": jpeg_bytes(after, 80, 480),
+        files = {"after": data, "thumb": jpeg_bytes(after, 80, 480), "before": jpeg_bytes(before, 92),
                  "bview": jpeg_bytes(before, 82, 1400), "aview": jpeg_bytes(after, 84, 1400)}
         for kind, blob in files.items():
             with open(os.path.join(d, f"{free_i}_{kind}.jpg"), "wb") as f:

@@ -129,6 +129,15 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .steps{list-style:none;display:flex;gap:18px;flex-wrap:wrap;margin:26px 0 0;padding:0;color:var(--muted);font-size:14.5px}
 .steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;margin-right:6px}
+.ai{border-color:var(--accent)!important;color:var(--accent)}
+.aibar,.lockbox{background:#f4f7ff;border:1px solid #cfdcff;border-radius:12px;padding:12px 16px;margin:0 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.lockbox{display:block}.lockbox p{margin:6px 0 10px;color:var(--muted);font-size:14.5px}
+.lockrow{display:flex;gap:8px;flex-wrap:wrap}.lockrow input{flex:1;min-width:160px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit}
+.lockrow a,.lockrow button{border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer;text-decoration:none}
+.lockrow button{border:1px solid var(--line);background:#fff}
+.aibar #aitext{flex:1;min-width:200px}
+.aibar button{border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.aibar .yes{background:var(--accent);color:#fff}.aibar .no{background:transparent;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -198,6 +207,21 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         <button class="yes" id="suggestYes" type="button">Usar como capa</button>
         <button class="no" id="suggestNo" type="button">Manter a minha</button>
       </div>
+      <div class="aibar" id="aibar" hidden>
+        <span id="aitext"></span>
+        <button class="yes" id="aiyes" type="button">Usar a versão IA</button>
+        <button class="no" id="aino" type="button">Descartar</button>
+      </div>
+      <div class="lockbox" id="lockbox" hidden>
+        <b>🔒 Libere a IA para as outras fotos</b>
+        <p>A primeira foto é grátis. Para arrumar as demais, faça o pagamento e digite o código que você receber.</p>
+        <div class="lockrow">
+          <a class="primary" id="payBtn" href="#" target="_blank" rel="noopener" hidden>Pagar</a>
+          <input id="code" placeholder="Código de liberação" autocomplete="off" spellcheck="false">
+          <button id="unlockBtn" type="button">Liberar</button>
+        </div>
+        <div class="err" id="lockErr" hidden></div>
+      </div>
       <div class="viewer">
         <div class="cmp" id="cmp" aria-label="Comparação antes e depois">
           <img class="a" id="imgA" alt="Foto melhorada">
@@ -213,6 +237,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
           <button id="earlier" type="button">Subir</button>
           <button id="later" type="button">Descer</button>
           <button id="remove" type="button">Remover</button>
+          <button id="tidy" type="button" class="ai" hidden>✨ Arrumar com IA</button>
           <button id="gpt" type="button" title="Copia um prompt seguro para pedir ao ChatGPT que arrume bagunça e lençóis sem mudar o que existe no quarto">Copiar prompt p/ ChatGPT</button>
         </div>
         <div class="vinfo num" id="vinfo"></div>
@@ -292,7 +317,7 @@ const kept = () => photos.filter(p => !removed.has(p.id));
 
 function finish(j) {
   busy = false; $('#go').disabled = false;
-  photos = j.items; removed = new Set(); sel = 0; dismissed = false;
+  photos = j.items; removed = new Set(); sel = 0; dismissed = false; unlocked = !!j.unlocked; freeId = j.free_id; $('#lockbox').hidden = true;
   const best = photos.find(p => p.best); suggestedId = best ? best.id : null;
   $('#rtitle').textContent = j.title;
   show('result');
@@ -311,7 +336,7 @@ function renderBar() {
   $('#rsub').textContent = ($('#rsub').dataset.base || '') + ` · ${k.length} no ZIP`;
   const a = $('#dl');
   a.textContent = `Baixar ZIP (${k.length})`;
-  if (k.length) { a.href = `/api/jobs/${jobId}/zip?order=${k.map(p => p.id).join(',')}`; a.setAttribute('aria-disabled', 'false'); }
+  if (k.length) { a.href = `/api/jobs/${jobId}/zip?order=${k.map(p => p.id).join(',')}&ai=${k.filter(p => p.ai === 'ok').map(p => p.id).join(',')}`; a.setAttribute('aria-disabled', 'false'); }
   else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
 }
 
@@ -351,9 +376,52 @@ function renderThumbs() {
 function move(from, to) { if (from === to || to < 0 || to >= photos.length) return; const [p] = photos.splice(from, 1); photos.splice(to, 0, p); }
 function toggleRemove(i) { const id = photos[i].id; removed.has(id) ? removed.delete(id) : removed.add(id); renderAll(); }
 
+
+// ---- AI tidy-up (first photo free, others unlock with a code)
+let cfg = { ai: false, pay_url: '' }, unlocked = false, freeId = null, busyAI = false;
+fetch('/api/config').then(r => r.json()).then(c => { cfg = c; if (c.pay_url) { $('#payBtn').href = c.pay_url; $('#payBtn').hidden = false; } }).catch(() => {});
+const tview = id => `/api/jobs/${jobId}/img/${id}/tview`;
+const lockErr = m => { $('#lockErr').hidden = !m; $('#lockErr').textContent = m || ''; };
+function renderAI(p) {
+  const b = $('#tidy'); b.hidden = !cfg.ai;
+  if (!cfg.ai) { $('#aibar').hidden = true; return; }
+  const locked = !unlocked && p.id !== freeId;
+  b.textContent = busyAI ? 'Arrumando… até 30 s' : (p.ai === 'ok' ? '✨ Refazer com IA' : locked ? '🔒 Arrumar com IA' : (p.id === freeId && !unlocked ? '✨ Arrumar com IA (grátis)' : '✨ Arrumar com IA'));
+  b.disabled = busyAI;
+  $('#aibar').hidden = p.ai !== 'review';
+  if (p.ai === 'review') $('#aitext').textContent = 'Compare: à esquerda sem IA, à direita com IA. Confira se o quarto continua igual ao real antes de usar.';
+}
+$('#tidy').onclick = async () => {
+  const p = photos[sel]; if (!p || busyAI) return;
+  if (!unlocked && p.id !== freeId) { $('#lockbox').hidden = false; $('#lockbox').scrollIntoView({ block: 'nearest' }); return; }
+  busyAI = true; renderViewer();
+  try {
+    const r = await fetch(`/api/jobs/${jobId}/tidy`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id }) });
+    const j = await r.json();
+    if (r.status === 402) { $('#lockbox').hidden = false; throw new Error(j.error); }
+    if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
+    p.ai = 'review'; p.aiv = Date.now();
+  } catch (e) { alert(e.message); }
+  busyAI = false; renderAll();
+};
+$('#aiyes').onclick = () => { photos[sel].ai = 'ok'; renderAll(); };
+$('#aino').onclick = () => { photos[sel].ai = undefined; renderAll(); };
+$('#unlockBtn').onclick = async () => {
+  lockErr('');
+  try {
+    const r = await fetch(`/api/jobs/${jobId}/unlock`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('#code').value }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Código inválido.');
+    unlocked = true; $('#lockbox').hidden = true; renderAll();
+  } catch (e) { lockErr(e.message); }
+};
+
 function renderViewer() {
   const p = photos[sel]; if (!p) return;
-  $('#imgA').src = img(p.id, 'aview'); $('#imgB').src = img(p.id, 'bview');
+  const L = document.querySelector('.cmp .lab.l'), R = document.querySelector('.cmp .lab.r');
+  if (p.ai === 'review') { $('#imgA').src = tview(p.id) + '?v=' + p.aiv; $('#imgB').src = img(p.id, 'aview'); L.textContent = 'Sem IA'; R.textContent = 'Com IA'; }
+  else if (p.ai === 'ok') { $('#imgA').src = tview(p.id) + '?v=' + p.aiv; $('#imgB').src = img(p.id, 'bview'); L.textContent = 'Antes'; R.textContent = 'Depois (IA)'; }
+  else { $('#imgA').src = img(p.id, 'aview'); $('#imgB').src = img(p.id, 'bview'); L.textContent = 'Antes'; R.textContent = 'Depois'; }
+  renderAI(p);
   const gone = removed.has(p.id), first = kept()[0] && kept()[0].id === p.id;
   $('#prev').disabled = sel === 0; $('#next').disabled = sel === photos.length - 1;
   $('#earlier').disabled = sel === 0; $('#later').disabled = sel === photos.length - 1;
@@ -362,6 +430,7 @@ function renderViewer() {
   const add = (t, c) => { const s = document.createElement('span'); s.textContent = t; if (c) s.className = c; v.append(s); };
   add(`Foto ${sel + 1} de ${photos.length}`); add(`${p.dims[0]}×${p.dims[1]} · ${(p.size / 1024).toFixed(0)} KB`);
   if (p.tilt) add(`Endireitada em ${Math.abs(p.tilt).toFixed(1)}°`, 'good');
+  if (p.ai === 'ok') add('Arrumada com IA ✓', 'good');
   if (p.sky) add('Céu trocado por um azul', 'good');
   if (p.best) add('Melhor foto do conjunto', 'good');
   if (p.warn) add(p.warn, 'warn');

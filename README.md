@@ -45,3 +45,15 @@ Memory use peaks around 130 MB with WORKERS=1, so the free 512 MB instance is en
 3. Deploy. Koyeb shows the public address when it is healthy.
 Check Koyeb's current free-tier terms first. Other hosts work too (Cloud Run, Render): run the Dockerfile and keep it to ONE instance,
 because jobs are held in that instance's memory.
+
+## Modo IA (opcional) e liberação paga
+
+Variáveis de ambiente (Render → Environment). Nada disso vai para o GitHub:
+
+- `GEMINI_API_KEY`: liga o botão "Arrumar com IA". Sem ela o botão não aparece.
+- `GEMINI_MODEL`: modelo de imagem (padrão `gemini-2.5-flash-image`).
+- `PAY_URL`: link `https://` de pagamento (Pix, Stripe, Mercado Pago...). Aparece no botão "Pagar".
+- `UNLOCK_CODES`: códigos separados por vírgula (ex.: `ab12cd,ef34gh`). Cada código libera um anúncio e só vale uma vez (a lista de usados zera se o servidor reiniciar, então troque os códigos depois de usados).
+- `TIDY_PAID_MAX` (padrão 15) e `TIDY_FREE_PER_IP_DAY` (padrão 3).
+
+A primeira foto de cada anúncio é grátis; as outras só abrem com um código.

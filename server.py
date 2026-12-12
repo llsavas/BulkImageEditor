@@ -262,6 +262,52 @@ def fit_with_blur(img, size):
     return bg
 
 
+# ---------- optional AI tidy-up (Gemini) with a paywall: first photo free, the rest unlock with a code ----------
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = re.sub(r"[^A-Za-z0-9._-]", "", os.environ.get("GEMINI_MODEL", "gemini-2.5-flash-image")) or "gemini-2.5-flash-image"
+PAY_URL = os.environ.get("PAY_URL", "").strip()
+if not PAY_URL.startswith("https://"):
+    PAY_URL = ""
+UNLOCK_CODES = {c.strip() for c in os.environ.get("UNLOCK_CODES", "").split(",") if c.strip()}
+USED_CODES, CODE_FAILS = set(), {}
+TIDY_PAID_MAX = int(os.environ.get("TIDY_PAID_MAX", "15"))         # AI edits per unlocked listing
+TIDY_FREE_PER_IP_DAY = int(os.environ.get("TIDY_FREE_PER_IP_DAY", "3"))
+TIDY_SLOTS = threading.Semaphore(3)
+TIDY_FREE_HITS = {}
+TIDY_PROMPT = ("Edit this photo from a short-term rental listing. Keep the exact same scene, framing, camera angle, furniture, "
+               "decor and finishes. Only do this: (1) remove small loose clutter (cables, bottles, papers, trash, personal items on surfaces); "
+               "(2) smooth and tighten bed sheets, duvets and pillows so they look neatly made; (3) keep the natural lighting. "
+               "Do NOT add, replace or remove furniture, people, artwork, appliances or any permanent item. Do NOT change wall or floor colours. "
+               "Do NOT turn on TVs, fireplaces or lights. Do not change the sky or the view. The photo must stay truthful to what a guest will find. "
+               "Return only the edited photo, same aspect ratio.")
+
+
+def gemini_tidy(jpeg):
+    """Send one photo to Gemini and return the edited PIL image. The key travels only in a header, never in logs or URLs."""
+    import base64
+    body = json.dumps({"contents": [{"parts": [{"text": TIDY_PROMPT},
+                                               {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}}]}],
+                       "generationConfig": {"responseModalities": ["IMAGE"]}}).encode()
+    base = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
+    req = urllib.request.Request(f"{base}/v1beta/models/{GEMINI_MODEL}:generateContent", data=body, method="POST",
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY})
+    try:
+        with urllib.request.urlopen(req, timeout=100) as r:
+            data = json.loads(r.read(40_000_000))
+    except urllib.error.HTTPError as e:
+        print("gemini http", e.code)
+        raise UserError("A IA não conseguiu agora (erro %d). Tente de novo em instantes." % e.code if e.code != 429 else "A IA está com muitos pedidos agora. Tente de novo em um minuto.")
+    except Exception as e:
+        print("gemini failed:", type(e).__name__)
+        raise UserError("A IA não respondeu a tempo. Tente de novo.")
+    for cand in data.get("candidates", []):
+        for part in (cand.get("content") or {}).get("parts", []):
+            blob = part.get("inlineData") or part.get("inline_data")
+            if blob and blob.get("data"):
+                return Image.open(io.BytesIO(base64.b64decode(blob["data"]))).convert("RGB")
+    raise UserError("A IA não devolveu uma imagem para essa foto. Tente de novo ou use outra.")
+
+
 # ---------- outdoor look: blue sky, livelier water and greenery (no AI, nothing is added to the scene) ----------
 
 def _noise(h, w, rng, cells):
@@ -530,6 +576,7 @@ def run_job(job, url, opts):
                          "tilt": r["tilt"] or None, "sky": bool(r.get("sky")), "best": bool(r.get("best"))} for r in results]
         job["opts_label"] = opts["label"]
         job["dupes"], job["skipped"] = dupes, skipped
+        job["free_id"] = job["items"][0]["id"] if job["items"] else None
         job["state"] = "done"
     except UserError as e:
         job["state"], job["error"] = "error", str(e)
@@ -539,7 +586,7 @@ def run_job(job, url, opts):
         job["finished"] = time.time()
 
 
-def build_zip(job, order):
+def build_zip(job, order, ai=()):
     ids = [i["id"] for i in job["items"]]
     chosen = [i for i in order if i in ids] if order else ids
     if not chosen:
@@ -547,7 +594,8 @@ def build_zip(job, order):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
         for n, i in enumerate(chosen, 1):
-            with open(os.path.join(job["dir"], f"{i}_after.jpg"), "rb") as f:
+            use_ai = i in ai and i in job["tidy"]
+            with open(os.path.join(job["dir"], f"{i}_{'tidy' if use_ai else 'after'}.jpg"), "rb") as f:
                 z.writestr(f"{n:02d}.jpg", f.read())
         info = {x["id"]: x for x in job["items"]}
         notes = [f"Editado a partir de {job['url']}", f"{len(chosen)} fotos, {job['opts_label']}.",
@@ -558,6 +606,9 @@ def build_zip(job, order):
         for n, i in enumerate(chosen, 1):
             if info[i].get("sky"):
                 notes.append(f"{n:02d}.jpg: céu trocado. Mantenha uma foto com o céu original no anúncio se o tempo costuma ser nublado, para o hóspede saber o que esperar.")
+        for n, i in enumerate(chosen, 1):
+            if i in ai and i in job["tidy"]:
+                notes.append(f"{n:02d}.jpg: arrumada com IA (bagunça e lençóis). Revisada e aprovada por você. Só use se continuar fiel ao quarto real.")
         for n, i in enumerate(chosen, 1):
             if info[i]["warn"]:
                 notes.append(f"{n:02d}.jpg: {info[i]['warn']}")
@@ -633,21 +684,24 @@ class H(BaseHTTPRequestHandler):
             for k, v in (("__BRAND_NAME__", Hh.escape(BRAND_NAME)), ("__BRAND_TAGLINE__", Hh.escape(BRAND_TAGLINE)), ("__BRAND_COLOR__", BRAND_COLOR)):
                 page = page.replace(k, v)
             return self.send(200, page, "text/html; charset=utf-8")
-        m = re.match(r"^/api/jobs/([0-9a-f]{16})(?:/(zip)|/img/(\d+)/(thumb|bview|aview))?$", path)
+        if path == "/api/config":
+            return self.send(200, {"ai": bool(GEMINI_API_KEY), "pay_url": PAY_URL, "paid_max": TIDY_PAID_MAX})
+        m = re.match(r"^/api/jobs/([0-9a-f]{16})(?:/(zip)|/img/(\d+)/(thumb|bview|aview|tview))?$", path)
         if not m:
             return self.send(404, {"error": "Not found"})
         job = JOBS.get(m.group(1))
         if not job:
             return self.send(404, {"error": "Esse trabalho expirou. Cole o link de novo."})
         if m.group(2) is None and m.group(3) is None:
-            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped")}
+            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy")}
             return self.send(200, out)
         if job["state"] != "done":
             return self.send(409, {"error": "Ainda não está pronto"})
         if m.group(2) == "zip":
             q = urllib.parse.parse_qs(u.query).get("order", [""])[0]
             order = [int(x) for x in q.split(",") if x.isdigit()][:200]
-            data = build_zip(job, order)
+            aq = urllib.parse.parse_qs(u.query).get("ai", [""])[0]
+            data = build_zip(job, order, {int(x) for x in aq.split(",") if x.isdigit()})
             if data is None:
                 return self.send(400, {"error": "Escolha pelo menos uma foto."})
             slug = re.sub(r"[^a-z0-9]+", "-", (job.get("title") or "listing").lower()).strip("-")[:40] or "listing"
@@ -661,8 +715,21 @@ class H(BaseHTTPRequestHandler):
         except OSError:
             return self.send(404, {"error": "Foto não encontrada"})
 
+    def read_body(self):
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if n > 20000:
+                raise ValueError
+            return json.loads(self.rfile.read(n) or b"{}")
+        except Exception:
+            return None
+
     def do_POST(self):
-        if urllib.parse.urlparse(self.path).path != "/api/jobs":
+        path = urllib.parse.urlparse(self.path).path
+        m = re.match(r"^/api/jobs/([0-9a-f]{16})/(unlock|tidy)$", path)
+        if m:
+            return self.post_job_action(m.group(1), m.group(2))
+        if path != "/api/jobs":
             return self.send(404, {"error": "Not found"})
         try:
             n = int(self.headers.get("Content-Length", "0"))
@@ -687,7 +754,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(503, {"error": "Estou ocupado agora. Tente de novo em um minuto."})
             jid = secrets.token_hex(8)
             job = {"state": "working", "stage": "Começando", "title": None, "total": 0, "done": 0, "items": [], "url": url,
-                   "created": now, "dir": tempfile.mkdtemp(prefix="polish-")}
+                   "created": now, "dir": tempfile.mkdtemp(prefix="polish-"),
+                   "unlocked": False, "tidy": [], "tidy_tries": 0, "free_id": None}
             JOBS[jid] = job
         opts = make_opts(body)
 
@@ -696,6 +764,78 @@ class H(BaseHTTPRequestHandler):
                 run_job(job, url, opts)
         threading.Thread(target=go, daemon=True).start()
         return self.send(202, {"id": jid})
+
+    def post_job_action(self, jid, action):
+        job = JOBS.get(jid)
+        body = self.read_body()
+        if not job or job["state"] != "done":
+            return self.send(404, {"error": "Esse trabalho expirou. Cole o link de novo."})
+        if not isinstance(body, dict):
+            return self.send(400, {"error": "Pedido inválido."})
+        ip, now = self.ip(), time.time()
+        if action == "unlock":
+            fails = [t for t in CODE_FAILS.get(ip, []) if now - t < 600]
+            if len(fails) >= 8:
+                return self.send(429, {"error": "Muitas tentativas. Espere alguns minutos."})
+            code = str(body.get("code", "")).strip()
+            with JOBS_LOCK:
+                if code and code in UNLOCK_CODES and code not in USED_CODES:
+                    USED_CODES.add(code)
+                    job["unlocked"] = True
+                    return self.send(200, {"unlocked": True})
+            CODE_FAILS[ip] = fails + [now]
+            return self.send(400, {"error": "Código inválido ou já usado."})
+        # tidy
+        if not GEMINI_API_KEY:
+            return self.send(503, {"error": "O modo IA ainda não está ligado."})
+        try:
+            i = int(body.get("id"))
+        except (TypeError, ValueError):
+            return self.send(400, {"error": "Foto inválida."})
+        if i not in {x["id"] for x in job["items"]}:
+            return self.send(404, {"error": "Foto não encontrada"})
+        free = i == job["free_id"]
+        if not free and not job["unlocked"]:
+            return self.send(402, {"error": "Essa foto está bloqueada. Libere com o código de pagamento.", "locked": True})
+        with JOBS_LOCK:
+            if free and not job["unlocked"]:
+                if job["tidy_tries"] >= 2:
+                    return self.send(402, {"error": "A foto grátis já foi usada. Libere as outras com o código.", "locked": True})
+                hits = [t for t in TIDY_FREE_HITS.get(ip, []) if now - t < 86400]
+                if len(hits) >= TIDY_FREE_PER_IP_DAY:
+                    return self.send(429, {"error": "Limite diário de testes grátis atingido. Volte amanhã ou libere com o código."})
+                TIDY_FREE_HITS[ip] = hits + [now]
+            if job["unlocked"] and job["tidy_tries"] >= TIDY_PAID_MAX + 2:
+                return self.send(429, {"error": f"Limite de {TIDY_PAID_MAX} fotos com IA por anúncio atingido."})
+            job["tidy_tries"] += 1
+        if not TIDY_SLOTS.acquire(timeout=60):
+            return self.send(503, {"error": "Muitos pedidos de IA agora. Tente de novo em um minuto."})
+        try:
+            with open(os.path.join(job["dir"], f"{i}_after.jpg"), "rb") as f:
+                src = f.read()
+            ref = Image.open(io.BytesIO(src))
+            out = gemini_tidy(src)
+        except UserError as e:
+            job["tidy_tries"] = max(0, job["tidy_tries"] - 1)        # nothing was billed: give the try back
+            return self.send(502, {"error": str(e)})
+        except Exception as e:
+            print("tidy failed:", type(e).__name__)
+            job["tidy_tries"] = max(0, job["tidy_tries"] - 1)
+            return self.send(500, {"error": "Algo deu errado na IA. Tente de novo."})
+        finally:
+            TIDY_SLOTS.release()
+        if abs(out.width / out.height - ref.width / ref.height) > 0.04:
+            return self.send(502, {"error": "A IA mudou o enquadramento da foto, então descartei. Tente de novo."})
+        if out.width > ref.width:
+            out = out.resize(ref.size, Image.LANCZOS)
+        full, view = jpeg_bytes(out, 90), jpeg_bytes(out, 84, 1400)
+        with open(os.path.join(job["dir"], f"{i}_tidy.jpg"), "wb") as f:
+            f.write(full)
+        with open(os.path.join(job["dir"], f"{i}_tview.jpg"), "wb") as f:
+            f.write(view)
+        if i not in job["tidy"]:
+            job["tidy"].append(i)
+        return self.send(200, {"ok": True, "dims": list(out.size)})
 
 
 if __name__ == "__main__":

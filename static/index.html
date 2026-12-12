@@ -170,8 +170,6 @@ details.opts[open] summary::after{transform:rotate(180deg)}
             <div><span class="lbl">Fotos verticais</span><div class="seg" id="tall"><button type="button" data-v="smart" aria-pressed="true">Corte inteligente</button><button type="button" data-v="blur" aria-pressed="false">Manter inteira</button></div></div>
             <label class="chk full"><input type="checkbox" id="outdoor" checked>Áreas externas: céu azul quando estiver nublado, água e vegetação mais vivas</label>
             <label class="chk"><input type="checkbox" id="straighten" checked>Endireitar fotos claramente tortas</label>
-            <label class="chk"><input type="checkbox" id="dedupe" checked>Remover fotos quase idênticas</label>
-            <label class="chk full"><input type="checkbox" id="organise" checked>Agrupar fotos por cômodo (sua capa fica em primeiro)</label>
             <p class="optnote full">As fotos nunca são ampliadas. Originais menores que o mínimo do Airbnb são sinalizados.</p>
           </div>
         </details>
@@ -276,7 +274,7 @@ $('#form').onsubmit = async e => {
   try {
     const r = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, consent: true, shape: S.shape, width: S.width, tall: S.tall, strength: S.strength, bright: S.bright,
-        organise: $('#organise').checked, dedupe: $('#dedupe').checked, straighten: $('#straighten').checked, outdoor: $('#outdoor').checked }) });
+        straighten: $('#straighten').checked, outdoor: $('#outdoor').checked }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
     jobId = j.id; poll();
@@ -295,8 +293,8 @@ async function poll() {
     if (j.state === 'error') return fail(j.error);
     if (j.state === 'working') {
       $('#wstage').textContent = j.stage || 'Trabalhando';
-      $('#wcount').textContent = j.total ? (j.stage === 'Editando as fotos' ? `${j.done} de ${j.total} fotos editadas` : `${j.total} fotos encontradas`) : 'Leva cerca de meio minuto.';
-      const f = j.total ? (j.stage === 'Baixando as fotos' ? .25 : j.stage === 'Editando as fotos' ? .3 + .65 * j.done / j.total : .95) : .08;
+      $('#wcount').textContent = j.total ? (j.stage === 'Editando as fotos' ? 'Editando a primeira foto' : j.stage === 'Arrumando a primeira foto com IA' ? 'A IA leva até 30 segundos' : `${j.total} fotos encontradas`) : 'Leva cerca de meio minuto.';
+      const f = j.total ? (j.stage === 'Baixando as fotos' ? .25 : j.stage === 'Editando as fotos' ? .55 : .8) : .08;
       $('#bar').style.width = (f * 100) + '%';
       timer = setTimeout(poll, 700); return;
     }

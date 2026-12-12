@@ -57,3 +57,5 @@ Variáveis de ambiente (Render → Environment). Nada disso vai para o GitHub:
 - `TIDY_PAID_MAX` (padrão 15) e `TIDY_FREE_PER_IP_DAY` (padrão 3).
 
 A primeira foto de cada anúncio é grátis; as outras só abrem com um código.
+
+Por padrão só a primeira foto é processada; as outras aparecem borradas e bloqueadas. `UNLOCK_ENABLED=1` reativa a liberação por código (as outras fotos ainda precisariam ser processadas).

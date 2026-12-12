@@ -268,6 +268,7 @@ GEMINI_MODEL = re.sub(r"[^A-Za-z0-9._-]", "", os.environ.get("GEMINI_MODEL", "ge
 PAY_URL = os.environ.get("PAY_URL", "").strip()
 if not PAY_URL.startswith("https://"):
     PAY_URL = ""
+UNLOCK_ENABLED = os.environ.get("UNLOCK_ENABLED", "0") == "1"      # off: only the first photo is ever processed
 UNLOCK_CODES = {c.strip() for c in os.environ.get("UNLOCK_CODES", "").split(",") if c.strip()}
 USED_CODES, CODE_FAILS = set(), {}
 TIDY_PAID_MAX = int(os.environ.get("TIDY_PAID_MAX", "15"))         # AI edits per unlocked listing
@@ -562,57 +563,48 @@ def run_job(job, url, opts):
         job["stage"] = "Lendo o anúncio"
         title, photos = fetch_listing(url)
         job["title"], job["total"] = title, len(photos)
+        # Only the first photo is edited. The others are just small teasers (served blurred, never edited, never in the ZIP).
         job["stage"] = "Baixando as fotos"
-        with ThreadPoolExecutor(6) as ex:
-            raws = list(ex.map(lambda p: _safe(download_photo, p), photos))
-        job["stage"] = "Editando as fotos"
-        skipped = 0
 
-        def work(i):
-            raw = raws[i]
-            raws[i] = None                                           # free the download as soon as it is used
-            if raw is None:
-                return None
+        def teaser(i):
             try:
-                before, after, warn, native, tilt, sky = process_one(raw, opts)
-                data = jpeg_bytes(after, 88)
-                files = {"after": data, "thumb": jpeg_bytes(after, 80, 480),
-                         "bview": jpeg_bytes(before, 82, 1400), "aview": jpeg_bytes(after, 84, 1400)}
-                for kind, blob in files.items():
-                    with open(os.path.join(d, f"{i}_{kind}.jpg"), "wb") as f:
-                        f.write(blob)
-                r = {"id": i, "tags": photos[i]["tags"], "room": room_of(photos[i]["tags"]), "warn": warn, "native": native,
-                     "hash": ahash(after), "dims": list(after.size), "size": len(data), "tilt": tilt, "sky": sky, "m": photo_metrics(after)}
-            except Exception as e:
-                print("photo failed:", repr(e))
-                return None
-            job["done"] += 1
-            return r
-        results = []
-        with ThreadPoolExecutor(WORKERS) as ex:
-            for r in ex.map(work, range(len(photos))):
-                if r is None:
-                    skipped += 1
-                else:
-                    results.append(r)
-        if not results:
+                u = photos[i]["url"] + "?im_w=720"
+                raw, final = http_get(u, MAX_IMG_BYTES, timeout=30)
+                if (urllib.parse.urlparse(final).hostname or "") != "a0.muscache.com":
+                    raise UserError("x")
+                im = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+            except Exception:
+                im = Image.new("RGB", (480, 320), (200, 204, 212))
+            with open(os.path.join(d, f"{i}_thumb.jpg"), "wb") as f:
+                f.write(jpeg_bytes(im, 60, 480))
+
+        free_i, first_raw = None, None
+        for i in range(min(len(photos), 4)):                          # normally the very first photo works
+            raw = _safe(download_photo, photos[i])
+            if raw:
+                free_i, first_raw = i, raw
+                break
+        if free_i is None:
             raise UserError("Encontrei as fotos, mas não consegui baixá-las. Tente de novo em um minuto.")
-        dupes = 0
-        if opts["dedupe"]:
-            kept = []
-            for r in results:
-                if any(np.count_nonzero(r["hash"] != k["hash"]) <= 10 for k in kept):
-                    dupes += 1
-                    continue
-                kept.append(r)
-            results = kept
-        rank_cover(results)
-        if opts["organise"]:
-            results = organise(results)
-        job["items"] = [{"id": r["id"], "dims": r["dims"], "size": r["size"], "warn": r["warn"],
-                         "tilt": r["tilt"] or None, "sky": bool(r.get("sky")), "best": bool(r.get("best"))} for r in results]
+        others = [i for i in range(len(photos)) if i != free_i]
+        with ThreadPoolExecutor(6) as ex:
+            list(ex.map(teaser, others))
+        job["stage"] = "Editando as fotos"
+        before, after, warn, native, tilt, sky = process_one(first_raw, opts)
+        first_raw = None
+        data = jpeg_bytes(after, 88)
+        files = {"after": data, "thumb": jpeg_bytes(after, 80, 480),
+                 "bview": jpeg_bytes(before, 82, 1400), "aview": jpeg_bytes(after, 84, 1400)}
+        for kind, blob in files.items():
+            with open(os.path.join(d, f"{free_i}_{kind}.jpg"), "wb") as f:
+                f.write(blob)
+        job["done"] = 1
+        job["items"] = [{"id": i, "dims": list(after.size) if i == free_i else [0, 0], "size": len(data) if i == free_i else 0,
+                         "warn": warn if i == free_i else None, "tilt": (tilt or None) if i == free_i else None,
+                         "sky": bool(sky) if i == free_i else False, "best": False} for i in [free_i] + [x for x in range(len(photos)) if x != free_i]]
         job["opts_label"] = opts["label"]
-        job["dupes"], job["skipped"] = dupes, skipped
+        job["dupes"], job["skipped"] = 0, 0
+        job["total"] = len(photos)
         job["free_id"] = job["items"][0]["id"] if job["items"] else None
         if GEMINI_API_KEY and job["free_id"] is not None:
             job["stage"] = "Arrumando a primeira foto com IA"
@@ -843,6 +835,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(400, {"error": "Pedido inválido."})
         ip, now = self.ip(), time.time()
         if action == "unlock":
+            if not UNLOCK_ENABLED:
+                return self.send(400, {"error": "A liberação das outras fotos ainda não está disponível."})
             fails = [t for t in CODE_FAILS.get(ip, []) if now - t < 600]
             if len(fails) >= 8:
                 return self.send(429, {"error": "Muitas tentativas. Espere alguns minutos."})

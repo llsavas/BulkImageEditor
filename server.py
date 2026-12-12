@@ -263,7 +263,10 @@ def fit_with_blur(img, size):
 
 
 # ---------- optional AI tidy-up (Gemini) with a paywall: first photo free, the rest unlock with a code ----------
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
+OPENAI_MODEL = re.sub(r"[^A-Za-z0-9._-]", "", os.environ.get("OPENAI_MODEL", "gpt-image-2")) or "gpt-image-2"
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+AI_ENABLED = bool(OPENAI_API_KEY or GEMINI_API_KEY)
 GEMINI_MODELS = [re.sub(r"[^A-Za-z0-9._-]", "", m) for m in
                  os.environ.get("GEMINI_MODEL", "gemini-3-pro-image-preview,gemini-2.5-flash-image").split(",") if m.strip()]
 GEMINI_MODEL = GEMINI_MODELS[0] if GEMINI_MODELS else "gemini-2.5-flash-image"
@@ -354,15 +357,84 @@ def gemini_tidy(jpeg):
 
 
 
+def _multipart(fields, files):
+    boundary = "----polish" + secrets.token_hex(12)
+    out = []
+    for k, v in fields.items():
+        out.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    for k, (fn, ctype, data) in files.items():
+        out.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"; filename="{fn}"\r\nContent-Type: {ctype}\r\n\r\n'.encode() + data + b"\r\n")
+    out.append(f"--{boundary}--\r\n".encode())
+    return b"".join(out), f"multipart/form-data; boundary={boundary}"
+
+
+def openai_tidy(jpeg):
+    """Edit one photo with OpenAI's image model. The key travels only in a header. Tries the richest request first and
+    falls back to the minimal one if the API rejects an option."""
+    import base64
+    base = os.environ.get("OPENAI_BASE", "https://api.openai.com")
+    ladders = [{"quality": "high", "input_fidelity": "high"}, {"quality": "high"}, {}]
+    last = None
+    for extra in ladders:
+        fields = {"model": OPENAI_MODEL, "prompt": TIDY_PROMPT, "n": "1", **extra}
+        body, ctype = _multipart(fields, {"image[]": ("photo.jpg", "image/jpeg", jpeg)})
+        req = urllib.request.Request(f"{base}/v1/images/edits", data=body, method="POST",
+                                     headers={"Content-Type": ctype, "Authorization": "Bearer " + OPENAI_API_KEY})
+        try:
+            with urllib.request.urlopen(req, timeout=240) as r:
+                data = json.loads(r.read(60_000_000))
+            for item in data.get("data", []):
+                if item.get("b64_json"):
+                    return Image.open(io.BytesIO(base64.b64decode(item["b64_json"]))).convert("RGB")
+            raise UserError("A IA não devolveu uma imagem para essa foto. Tente de novo.")
+        except urllib.error.HTTPError as e:
+            try:
+                err = json.loads(e.read(20000)).get("error", {})
+            except Exception:
+                err = {}
+            detail = " ".join(str(err.get("message", "")).split())[:300]
+            print("openai http", e.code, err.get("code"), detail)                # the key is never part of this message
+            last = (e.code, err, detail)
+            if e.code == 400:
+                continue
+            break
+        except UserError:
+            raise
+        except Exception as e:
+            print("openai failed:", type(e).__name__)
+            raise UserError("A IA não respondeu a tempo. Tente de novo.")
+    code, err, detail = last or (0, {}, "")
+    low = detail.lower()
+    if code == 401:
+        raise UserError("A OpenAI recusou a chave. Confira a OPENAI_API_KEY no Render.")
+    if code == 403 and ("verif" in low or "organization" in low):
+        raise UserError("A OpenAI exige verificação da organização para esse modelo: " + detail[:140])
+    if code == 429 or err.get("code") in ("insufficient_quota", "billing_hard_limit_reached"):
+        raise UserError("A conta da OpenAI está sem crédito ou no limite. Adicione crédito em platform.openai.com e tente de novo.")
+    if code == 404:
+        raise UserError("O modelo %s não foi encontrado na sua conta. Ajuste OPENAI_MODEL no Render." % OPENAI_MODEL)
+    raise UserError("A IA não conseguiu agora (erro %s). %s" % (code, detail[:140]))
+
+
+def ai_tidy(jpeg):
+    return openai_tidy(jpeg) if OPENAI_API_KEY else gemini_tidy(jpeg)
+
+
 def do_tidy(job, i):
     """AI-tidy one photo of a finished job. Raises UserError with a message that is safe to show."""
     with open(os.path.join(job["dir"], f"{i}_after.jpg"), "rb") as f:
         src = f.read()
     ref = Image.open(io.BytesIO(src))
     with TIDY_SLOTS:
-        out = gemini_tidy(src)
-    if abs(out.width / out.height - ref.width / ref.height) > 0.04:
+        out = ai_tidy(src)
+    ra, oa = ref.width / ref.height, out.width / out.height
+    if abs(oa - ra) / ra > 0.15:
         raise UserError("A IA mudou o enquadramento da foto, então descartei. Tente de novo.")
+    if abs(oa - ra) / ra > 0.02:                                      # small difference: trim the edges to the original shape
+        if oa > ra:
+            w = round(out.height * ra); x = (out.width - w) // 2; out = out.crop((x, 0, x + w, out.height))
+        else:
+            h = round(out.width / ra); y = (out.height - h) // 2; out = out.crop((0, y, out.width, y + h))
     if out.width > ref.width:
         out = out.resize(ref.size, Image.LANCZOS)
     with open(os.path.join(job["dir"], f"{i}_tidy.jpg"), "wb") as f:
@@ -635,7 +707,7 @@ def run_job(job, url, opts):
         job["dupes"], job["skipped"] = 0, 0
         job["total"] = len(photos)
         job["free_id"] = job["items"][0]["id"] if job["items"] else None
-        if GEMINI_API_KEY and job["free_id"] is not None:
+        if AI_ENABLED and job["free_id"] is not None:
             job["stage"] = "Arrumando a primeira foto com IA"
             now = time.time()
             with JOBS_LOCK:
@@ -764,7 +836,7 @@ class H(BaseHTTPRequestHandler):
                 page = page.replace(k, v)
             return self.send(200, page, "text/html; charset=utf-8")
         if path == "/api/config":
-            return self.send(200, {"ai": bool(GEMINI_API_KEY), "pay_url": PAY_URL, "paid_max": TIDY_PAID_MAX})
+            return self.send(200, {"ai": AI_ENABLED, "pay_url": PAY_URL, "paid_max": TIDY_PAID_MAX})
         m = re.match(r"^/api/jobs/([0-9a-f]{16})(?:/(zip)|/img/(\d+)/(thumb|bview|aview|tview))?$", path)
         if not m:
             return self.send(404, {"error": "Not found"})
@@ -878,7 +950,7 @@ class H(BaseHTTPRequestHandler):
             CODE_FAILS[ip] = fails + [now]
             return self.send(400, {"error": "Código inválido ou já usado."})
         # tidy
-        if not GEMINI_API_KEY:
+        if not AI_ENABLED:
             return self.send(503, {"error": "O modo IA ainda não está ligado."})
         try:
             i = int(body.get("id"))

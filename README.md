@@ -59,3 +59,6 @@ Variáveis de ambiente (Render → Environment). Nada disso vai para o GitHub:
 A primeira foto de cada anúncio é grátis; as outras só abrem com um código.
 
 Por padrão só a primeira foto é processada; as outras aparecem borradas e bloqueadas. `UNLOCK_ENABLED=1` reativa a liberação por código (as outras fotos ainda precisariam ser processadas).
+
+### OpenAI (opcional, preferido quando existe)
+`OPENAI_API_KEY` (e `OPENAI_MODEL`, padrão `gpt-image-2`). Se existir, o site usa a OpenAI para a edição; senão, o Gemini.

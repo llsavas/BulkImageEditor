@@ -293,7 +293,7 @@ async function poll() {
     if (j.state === 'error') return fail(j.error);
     if (j.state === 'working') {
       $('#wstage').textContent = j.stage || 'Trabalhando';
-      $('#wcount').textContent = j.total ? (j.stage === 'Editando as fotos' ? 'Editando a primeira foto' : j.stage === 'Arrumando a primeira foto com IA' ? 'A IA leva até 30 segundos' : `${j.total} fotos encontradas`) : 'Leva cerca de meio minuto.';
+      $('#wcount').textContent = j.total ? (j.stage === 'Editando as fotos' ? 'Editando a primeira foto' : j.stage === 'Arrumando a primeira foto com IA' ? 'A IA pode levar até 1 minuto' : `${j.total} fotos encontradas`) : 'Leva cerca de meio minuto.';
       const f = j.total ? (j.stage === 'Baixando as fotos' ? .25 : j.stage === 'Editando as fotos' ? .55 : .8) : .08;
       $('#bar').style.width = (f * 100) + '%';
       timer = setTimeout(poll, 700); return;
@@ -385,7 +385,7 @@ function renderAI(p) {
   if (bar.hidden) return;
   $('#aiyes').hidden = p.ai !== 'off'; $('#aino').hidden = p.ai !== 'ok'; $('#airetry').hidden = !(aiError && !hasAI);
   $('#airetry').disabled = aiBusy;
-  $('#aitext').textContent = aiBusy ? 'Arrumando com IA… até 30 s.'
+  $('#aitext').textContent = aiBusy ? 'Arrumando com IA… pode levar até 1 minuto.'
     : aiError && !hasAI ? aiError
     : p.ai === 'ok' ? 'Arrumada com IA: mais clara, cama esticada, sem bagunça. Confira se o quarto continua igual ao real (cama, móveis, objetos) antes de usar.'
     : 'Usando a versão sem IA.';

@@ -264,7 +264,9 @@ def fit_with_blur(img, size):
 
 # ---------- optional AI tidy-up (Gemini) with a paywall: first photo free, the rest unlock with a code ----------
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = re.sub(r"[^A-Za-z0-9._-]", "", os.environ.get("GEMINI_MODEL", "gemini-2.5-flash-image")) or "gemini-2.5-flash-image"
+GEMINI_MODELS = [re.sub(r"[^A-Za-z0-9._-]", "", m) for m in
+                 os.environ.get("GEMINI_MODEL", "gemini-3-pro-image-preview,gemini-2.5-flash-image").split(",") if m.strip()]
+GEMINI_MODEL = GEMINI_MODELS[0] if GEMINI_MODELS else "gemini-2.5-flash-image"
 PAY_URL = os.environ.get("PAY_URL", "").strip()
 if not PAY_URL.startswith("https://"):
     PAY_URL = ""
@@ -275,47 +277,73 @@ TIDY_PAID_MAX = int(os.environ.get("TIDY_PAID_MAX", "15"))         # AI edits pe
 TIDY_FREE_PER_IP_DAY = int(os.environ.get("TIDY_FREE_PER_IP_DAY", "3"))
 TIDY_SLOTS = threading.Semaphore(3)
 TIDY_FREE_HITS = {}
-TIDY_PROMPT = ("Edit this photo of a short-term rental listing so it looks like it was shot by a professional real-estate photographer on a bright day. "
-               "Keep the exact same room, framing, camera angle, furniture, decor, finishes and layout.\n"
-               "Do: brighten the room and balance the exposure naturally; make colours clean and inviting; make the view through windows and doors "
-               "clear and blue-skied; straighten the bed linen, duvet and pillows so the bed looks neatly made; remove small loose clutter "
-               "(cables, bottles, papers, trash, personal items); keep all lines straight.\n"
-               "Do NOT: add, replace or remove furniture, people, artwork, appliances or any permanent item; change wall, floor or fabric colours; "
-               "add objects. Keep it photorealistic and truthful to what a guest will find. Return only the edited photo, same aspect ratio.")
+TIDY_PROMPT = ("Retouch this short-term rental listing photo like a top professional real-estate photographer who blends exposures (HDR style). "
+               "Same room, same camera angle, same furniture, decor, layout and finishes. The result must look clearly brighter, cleaner and fresher than the input.\n"
+               "EXPOSURE AND COLOUR (be bold): raise the exposure strongly so the room looks bright, airy and high-key; lift the shadows; make ceilings and white walls "
+               "clean bright white and painted walls a clean light tone; remove any blue, yellow or orange colour cast coming from artificial lights so whites are truly white "
+               "and the overall colour temperature is neutral daylight; make bed linen crisp and clean in its real colour; keep the real colours of sofas, headboards and decor "
+               "(do not turn them grey), keep floors light and clean.\n"
+               "WINDOWS: balance the exposure so the view outside is clearly visible, with a clear blue sky and natural greenery instead of washed-out or dark.\n"
+               "TIDY: straighten and tighten bed linen, duvet and pillows so the bed looks neatly made; remove small loose clutter (cables, bottles, papers, trash, personal items); "
+               "keep all vertical lines straight.\n"
+               "DO NOT: add, replace or remove furniture, people, artwork, appliances or any permanent item; add objects; change the layout or the view; turn on screens or lights "
+               "that are off; add text, watermarks or borders. It must stay photorealistic and truthful to what a guest will find. Return only the edited photo, same aspect ratio, "
+               "at the highest resolution you can.")
+
+
+def _gemini_request(model, b64, size, modalities):
+    cfg = {"responseModalities": modalities}
+    if size:
+        cfg["imageConfig"] = {"imageSize": size}
+    body = json.dumps({"contents": [{"parts": [{"text": TIDY_PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": b64}}]}],
+                       "generationConfig": cfg}).encode()
+    base = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
+    req = urllib.request.Request(f"{base}/v1beta/models/{model}:generateContent", data=body, method="POST",
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.loads(r.read(60_000_000))
 
 
 def gemini_tidy(jpeg):
-    """Send one photo to Gemini and return the edited PIL image. The key travels only in a header, never in logs or URLs."""
+    """Send one photo to Gemini and return the edited PIL image. The key travels only in a header, never in logs or URLs.
+    Tries the best model first and quietly falls back (unknown model, or a setting the model does not accept)."""
     import base64
-    body = json.dumps({"contents": [{"parts": [{"text": TIDY_PROMPT},
-                                               {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(jpeg).decode()}}]}],
-                       "generationConfig": {"responseModalities": ["IMAGE"]}}).encode()
-    base = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
-    req = urllib.request.Request(f"{base}/v1beta/models/{GEMINI_MODEL}:generateContent", data=body, method="POST",
-                                 headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY})
-    try:
-        with urllib.request.urlopen(req, timeout=100) as r:
-            data = json.loads(r.read(40_000_000))
-    except urllib.error.HTTPError as e:
+    b64 = base64.b64encode(jpeg).decode()
+    attempts = []
+    for m in GEMINI_MODELS or ["gemini-2.5-flash-image"]:
+        pro = "pro" in m
+        attempts += [(m, "2K" if pro else None, ["IMAGE"]), (m, None, ["TEXT", "IMAGE"])]
+    data, last = None, None
+    for model, size, modal in attempts:
         try:
-            err = json.loads(e.read(20000)).get("error", {})
-        except Exception:
-            err = {}
-        detail = " ".join(str(err.get("message", "")).split())[:300]
-        print("gemini http", e.code, err.get("status"), detail)         # the key is never part of this message
+            data = _gemini_request(model, b64, size, modal)
+            break
+        except urllib.error.HTTPError as e:
+            try:
+                err = json.loads(e.read(20000)).get("error", {})
+            except Exception:
+                err = {}
+            detail = " ".join(str(err.get("message", "")).split())[:300]
+            print("gemini http", e.code, model, err.get("status"), detail)         # the key is never part of this message
+            last = (e.code, err, detail)
+            if e.code in (400, 404):                  # model unknown or setting not accepted: try the next combination
+                continue
+            break
+        except Exception as e:
+            print("gemini failed:", type(e).__name__)
+            raise UserError("A IA não respondeu a tempo. Tente de novo.")
+    if data is None:
+        code, err, detail = last or (0, {}, "")
         low = detail.lower()
-        if e.code == 429 or err.get("status") == "RESOURCE_EXHAUSTED":
+        if code == 429 or err.get("status") == "RESOURCE_EXHAUSTED":
             if "limit: 0" in low or "billing" in low or "free" in low:
                 raise UserError("O Google recusou: essa chave não tem cota para imagens (limite 0). Ative o faturamento do projeto no Google AI Studio e tente de novo.")
             raise UserError("O Google diz que a cota foi excedida. Espere um minuto e tente de novo. Se continuar, verifique o faturamento da chave. (" + detail[:120] + ")")
-        if e.code in (400, 403) and ("api key" in low or "permission" in low or "billing" in low):
+        if code in (400, 403) and ("api key" in low or "permission" in low or "billing" in low):
             raise UserError("O Google recusou a chave ou o projeto: " + detail[:160])
-        if e.code == 404:
-            raise UserError("O modelo %s não foi encontrado. Troque GEMINI_MODEL no Render." % GEMINI_MODEL)
-        raise UserError("A IA não conseguiu agora (erro %d). %s" % (e.code, detail[:140]))
-    except Exception as e:
-        print("gemini failed:", type(e).__name__)
-        raise UserError("A IA não respondeu a tempo. Tente de novo.")
+        if code == 404:
+            raise UserError("Nenhum modelo de imagem foi encontrado. Ajuste GEMINI_MODEL no Render.")
+        raise UserError("A IA não conseguiu agora (erro %s). %s" % (code, detail[:140]))
     for cand in data.get("candidates", []):
         for part in (cand.get("content") or {}).get("parts", []):
             blob = part.get("inlineData") or part.get("inline_data")

@@ -298,7 +298,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
           </form>
           <ul class="perks">
             <li><span>⏱️</span>Pronta em cerca de 1 minuto, sem cadastro</li>
-            <li><span>🌿</span>Fiel ao real: a IA não troca nem inventa móveis</li>
+            <li><span>🌿</span>Fiel ao real: nada de móveis trocados ou inventados</li>
             <li><span>🔒</span>Suas fotos são apagadas do servidor em 30 minutos</li>
           </ul>
         </div>
@@ -319,7 +319,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
       <h2>Como funciona</h2>
       <ol>
         <li class="c1"><b>1</b><h3>Cole o link</h3><p>Buscamos as fotos públicas do seu anúncio no Airbnb.</p></li>
-        <li class="c2"><b>2</b><h3>A IA cuida da capa</h3><p>Mais luz, cores corrigidas, cama arrumada e bagunça fora, sem mudar o seu espaço.</p></li>
+        <li class="c2"><b>2</b><h3>Cuidamos da capa</h3><p>Mais luz, cores corrigidas, cama arrumada e bagunça fora, sem mudar o seu espaço.</p></li>
         <li class="c3"><b>3</b><h3>Compare e baixe</h3><p>Veja o antes e depois, escolha a versão que preferir e baixe a foto.</p></li>
       </ol>
       <p class="fine">Por enquanto só a primeira foto de cada anúncio é liberada. As outras aparecem bloqueadas.</p>
@@ -368,7 +368,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         <button class="yes" id="airetry" type="button" hidden>Tentar de novo</button>
       </div>
       <div class="viewer">
-        <div class="lockview" id="lockview" hidden><b>🔒 Foto bloqueada por enquanto</b><span>Por enquanto só a primeira foto é liberada e arrumada com IA.</span></div>
+        <div class="lockview" id="lockview" hidden><b>🔒 Foto bloqueada por enquanto</b><span>Por enquanto só a primeira foto é liberada e arrumada.</span></div>
         <div class="cmp" id="cmp" aria-label="Comparação antes e depois">
           <img class="a" id="imgA" alt="Foto melhorada">
           <img class="b" id="imgB" alt="Foto original">
@@ -386,7 +386,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         </div>
         <div class="vinfo num" id="vinfo"></div>
       </div>
-      <p class="hint">Por enquanto só a primeira foto é liberada e arrumada com IA. As outras ficam bloqueadas.</p>
+      <p class="hint">Por enquanto só a primeira foto é liberada e arrumada. As outras ficam bloqueadas.</p>
       <div class="thumbs" id="thumbs"></div>
     </div>
   </section>
@@ -430,11 +430,11 @@ const STEPS = [
   () => 'Lendo o seu anúncio…',
   () => wTotal ? `${wTotal} fotos encontradas` : 'Procurando as fotos…',
   () => 'Baixando a sua foto de capa…',
-  () => 'Preparando a foto para a IA…',
+  () => 'Preparando a sua foto…',
   () => 'Clareando o ambiente e equilibrando a luz…',
   () => 'Mantendo as cores fiéis ao seu espaço…',
   () => 'Arrumando a cama e os detalhes…',
-  () => 'Pedindo para a IA não adicionar nem remover nada…',
+  () => 'Mantendo o ambiente exatamente como ele é…',
   () => 'Finalizando o seu antes e depois…',
 ];
 let wIdx = -1, wTotal = 0, aiStart = 0, coverSet = false, stripSet = false;
@@ -573,9 +573,9 @@ function renderAI(p) {
   if (bar.hidden) return;
   $('#aiyes').hidden = p.ai !== 'off'; $('#aino').hidden = p.ai !== 'ok'; $('#airetry').hidden = !(aiError && !hasAI);
   $('#airetry').disabled = aiBusy;
-  $('#aitext').textContent = aiBusy ? 'Arrumando com IA… pode levar até 1 minuto.'
+  $('#aitext').textContent = aiBusy ? 'Arrumando a foto… pode levar até 1 minuto.'
     : aiError && !hasAI ? aiError
-    : p.ai === 'ok' ? 'Arrumada com IA: mais clara, cama esticada, sem bagunça. Confira se o quarto continua igual ao real (cama, móveis, objetos) antes de usar.'
+    : p.ai === 'ok' ? 'Arrumada: mais clara, cama esticada, sem bagunça. Confira se o quarto continua igual ao real (cama, móveis, objetos) antes de usar.'
     : 'Usando a versão sem IA.';
 }
 $('#aiyes').onclick = () => { photos.find(p => p.id === freeId).ai = 'ok'; renderAll(); };
@@ -597,7 +597,7 @@ function renderViewer() {
   $('#cmp').hidden = !open; $('#lockview').hidden = open;
   ['cover', 'earlier', 'later', 'remove'].forEach(k => { $('#' + k).hidden = !unlocked; });
   if (open) {
-    if (p.ai === 'ok') { $('#imgA').src = tview(p.id) + '?v=' + p.aiv; $('#imgB').src = img(p.id, 'bview'); L.textContent = 'Antes'; R.textContent = 'Depois (IA)'; }
+    if (p.ai === 'ok') { $('#imgA').src = tview(p.id) + '?v=' + p.aiv; $('#imgB').src = img(p.id, 'bview'); L.textContent = 'Antes'; R.textContent = 'Depois'; }
     else { $('#imgA').src = img(p.id, 'aview'); $('#imgB').src = img(p.id, 'bview'); L.textContent = 'Antes'; R.textContent = 'Depois'; }
   }
   renderAI(p);
@@ -610,7 +610,7 @@ function renderViewer() {
   if (!open) { add(`Foto ${sel + 1} de ${photos.length}`); add('Bloqueada por enquanto', 'warn'); return; }
   add(`Foto ${sel + 1} de ${photos.length}`); add(`${p.dims[0]}×${p.dims[1]} · ${(p.size / 1024).toFixed(0)} KB`);
   if (p.tilt) add(`Endireitada em ${Math.abs(p.tilt).toFixed(1)}°`, 'good');
-  if (p.ai === 'ok') add('Arrumada com IA ✓', 'good');
+  if (p.ai === 'ok') add('Arrumada ✓', 'good');
   if (p.sky) add('Céu trocado por um azul', 'good');
   if (p.best) add('Melhor foto do conjunto', 'good');
   if (p.warn) add(p.warn, 'warn');

@@ -22,9 +22,9 @@ UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 BRAND_NAME = os.environ.get("BRAND_NAME", "Listing Polish")
 BRAND_TAGLINE = os.environ.get("BRAND_TAGLINE", "Fotos melhores para o seu anúncio")
-BRAND_COLOR = os.environ.get("BRAND_COLOR", "#1f5eff")
+BRAND_COLOR = os.environ.get("BRAND_COLOR", "#D91E6B")
 if not re.match(r"^#[0-9a-fA-F]{6}$", BRAND_COLOR):
-    BRAND_COLOR = "#1f5eff"
+    BRAND_COLOR = "#D91E6B"
 
 JOBS, JOBS_LOCK = {}, threading.Lock()
 HITS = {}                                                       # ip -> [timestamps]
@@ -815,8 +815,15 @@ class H(BaseHTTPRequestHandler):
             for k, v in (("__BRAND_NAME__", Hh.escape(BRAND_NAME)), ("__BRAND_TAGLINE__", Hh.escape(BRAND_TAGLINE)), ("__BRAND_COLOR__", BRAND_COLOR)):
                 page = page.replace(k, v)
             return self.send(200, page, "text/html; charset=utf-8")
+        if path in ("/hero-before.jpg", "/hero-after.jpg"):             # optional real example photos for the landing page
+            fp = os.path.join(STATIC, path.lstrip("/"))
+            if os.path.exists(fp):
+                with open(fp, "rb") as f:
+                    return self.send(200, f.read(), "image/jpeg", {"Cache-Control": "public, max-age=3600"})
+            return self.send(404, {"error": "Not found"})
         if path == "/api/config":
-            return self.send(200, {"ai": AI_ENABLED, "pay_url": PAY_URL, "paid_max": TIDY_PAID_MAX})
+            return self.send(200, {"ai": AI_ENABLED, "pay_url": PAY_URL, "paid_max": TIDY_PAID_MAX,
+                                   "hero": all(os.path.exists(os.path.join(STATIC, n)) for n in ("hero-before.jpg", "hero-after.jpg"))})
         m = re.match(r"^/api/jobs/([0-9a-f]{16})(?:/(zip)|/img/(\d+)/(thumb|bview|aview|tview))?$", path)
         if not m:
             return self.send(404, {"error": "Not found"})

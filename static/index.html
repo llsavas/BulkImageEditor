@@ -7,10 +7,10 @@
 <meta name="description" content="Cole o link do seu anúncio no Airbnb e receba um ZIP com as fotos melhoradas e organizadas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,600..800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#ffffff; --surface:#f4f6f9; --line:#e2e6ec; --ink:#0e1116; --muted:#566070;
+  --bg:#FFF7EC; --surface:#FDEBD3; --line:#F0D9BC; --ink:#15372B; --muted:#5A6B60; --pink:#E8317A; --orange:#FF7A2F; --yellow:#FFC83D; --green:#0E5A43; --turq:#12B5B0; --serif:"Fraunces",Georgia,serif;
   --accent:__BRAND_COLOR__; --accent-ink:#ffffff; --ok:#0b7a4b; --bad:#b3261e; --warn:#8a5a00;
   --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;
 }
@@ -78,7 +78,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 .dl{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 22px;font-size:16px;border-radius:11px}
 .again{background:none;border:1px solid var(--line);border-radius:11px;padding:11px 16px;cursor:pointer;font-weight:600}
 .again:hover{background:var(--surface)}
-.suggest{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--accent) 8%,white);border:1px solid color-mix(in srgb,var(--accent) 25%,white);border-radius:12px;padding:12px 16px;margin:20px 0 0}
+.suggest{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#FFF1CC;border:1px solid color-mix(in srgb,var(--accent) 25%,white);border-radius:12px;padding:12px 16px;margin:20px 0 0}
 .suggest span{flex:1;min-width:200px}
 .suggest button{border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
 .suggest .yes{background:var(--accent);color:#fff}
@@ -130,7 +130,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 .steps{list-style:none;display:flex;gap:18px;flex-wrap:wrap;margin:26px 0 0;padding:0;color:var(--muted);font-size:14.5px}
 .steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;margin-right:6px}
 .ai{border-color:var(--accent)!important;color:var(--accent)}
-.aibar,.lockbox{background:#f4f7ff;border:1px solid #cfdcff;border-radius:12px;padding:12px 16px;margin:0 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.aibar,.lockbox{background:#FFF1CC;border:1px solid #F3D98A;border-radius:12px;padding:12px 16px;margin:0 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .lockbox{display:block}.lockbox p{margin:6px 0 10px;color:var(--muted);font-size:14.5px}
 .lockrow{display:flex;gap:8px;flex-wrap:wrap}.lockrow input{flex:1;min-width:160px;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font:inherit}
 .lockrow a,.lockrow button{border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer;text-decoration:none}
@@ -138,31 +138,159 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 .aibar #aitext{flex:1;min-width:200px}
 .aibar button{border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
 .aibar .yes{background:var(--accent);color:#fff}.aibar .no{background:transparent;color:var(--muted)}
-.lockview{aspect-ratio:3/2;border-radius:18px;background:#f3f5f9;border:1px dashed #c9d1e3;display:grid;place-content:center;text-align:center;gap:8px;padding:24px;color:var(--muted)}
+.lockview{aspect-ratio:3/2;border-radius:18px;background:#FDEBD3;border:2px dashed #E9C48F;display:grid;place-content:center;text-align:center;gap:8px;padding:24px;color:var(--muted)}
 .lockview b{color:var(--ink,#111);font-size:20px}
 .th.locked img{filter:grayscale(.3)}.th.locked::after{content:'🔒';position:absolute;inset:0;display:grid;place-items:center;font-size:26px;background:rgba(255,255,255,.35)}
+
+/* ---------- tropical landing ---------- */
+.brand{font-family:var(--serif);font-weight:800;font-stretch:100%;font-size:26px;letter-spacing:-.01em;color:var(--green)}
+.brand .logo{width:20px;height:36px;color:var(--accent);flex:none}
+.primary{border-radius:999px;box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 60%,black)}
+.primary:active{transform:translateY(2px);box-shadow:0 2px 0 color-mix(in srgb,var(--accent) 60%,black)}
+.landing{position:relative;overflow:hidden}
+.hero{position:relative;overflow:hidden;padding:18px 0 56px;background:
+  radial-gradient(900px 480px at 85% 10%,color-mix(in srgb,var(--yellow) 55%,transparent),transparent 70%),
+  radial-gradient(700px 420px at 0% 100%,color-mix(in srgb,var(--turq) 22%,transparent),transparent 70%)}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:48px;align-items:center;min-height:min(78vh,720px)}
+.deco{position:absolute;pointer-events:none;z-index:0}
+.d-frond-l{width:230px;height:460px;left:-70px;top:-30px;transform:rotate(-24deg);opacity:.95}
+.d-hib-r{width:190px;height:190px;right:-34px;top:22px;transform:rotate(14deg)}
+.d-leaf-b{width:120px;height:240px;left:54%;bottom:-120px;transform:rotate(18deg);opacity:.9}
+.pill{display:inline-block;background:var(--green);color:#FFF7EC;font-weight:700;font-size:14px;padding:6px 14px;border-radius:999px;margin-bottom:16px}
+.hero h1{font-family:var(--serif);font-size:clamp(40px,5.6vw,68px);line-height:1;font-weight:800;letter-spacing:-.02em;color:var(--green);margin:0 0 16px}
+.hero h1 em{font-style:italic;color:var(--accent)}
+.hero .lead{font-size:19px;color:var(--ink);opacity:.82;max-width:44ch;margin:0 0 24px}
+.flabel{display:block;font-weight:700;font-size:15px;margin-bottom:8px}
+.hero-copy input[type=url]{width:100%;border:2px solid var(--green);border-radius:16px;padding:16px 18px;font-size:17px;background:#fff;transition:box-shadow .15s}
+.hero-copy input[type=url]:focus{outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,white)}
+.primary.big{width:100%;margin-top:16px;padding:18px 26px;font-size:19px}
+.perks{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:9px;font-size:15.5px}
+.perks li{display:flex;gap:10px;align-items:center}
+.perks span{width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px var(--yellow);flex:none}
+.hero-visual{position:relative;padding:0 0 8px}
+.cmp-hero{position:relative;aspect-ratio:3/2;border-radius:30px;overflow:hidden;border:5px solid #fff;box-shadow:14px 14px 0 var(--accent),0 30px 60px rgba(14,90,67,.25);touch-action:none;cursor:ew-resize;background:#eee}
+.cmp-hero .layer{position:absolute;inset:0}
+.cmp-hero .layer svg,.cmp-hero .layer img{width:100%;height:100%;display:block;object-fit:cover}
+.cmp-hero .before{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.cmp-hero .before svg,.cmp-hero .before img.demo{filter:saturate(.35) brightness(.78) contrast(.92) hue-rotate(-14deg)}
+.cmp-hero .tag{position:absolute;top:14px;font-weight:700;font-size:12px;letter-spacing:.16em;padding:7px 13px;border-radius:999px}
+.cmp-hero .tag.l{left:14px;background:rgba(21,55,43,.82);color:#fff}
+.cmp-hero .tag.r{right:14px;background:#fff;color:var(--green)}
+.hline{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:#fff}
+.hhandle{position:absolute;top:50%;left:var(--x);width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#fff;color:var(--green);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.hhandle:focus-visible{outline:3px solid var(--accent)}
+.hcap{text-align:center;font-size:14px;color:var(--muted);margin:16px 0 0}
+.sticker{position:absolute;left:-18px;bottom:46px;width:92px;height:92px;border-radius:50%;background:var(--yellow);color:var(--green);display:grid;place-content:center;text-align:center;font-size:13px;font-weight:700;line-height:1.1;transform:rotate(-12deg);box-shadow:0 6px 0 rgba(14,90,67,.25)}
+.sticker b{font-family:var(--serif);font-size:22px}
+.how{padding-block:8px 72px;position:relative;z-index:1}
+.how h2{font-family:var(--serif);font-size:clamp(28px,3.4vw,40px);color:var(--green);margin:0 0 22px;font-weight:800}
+.how ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.how li{border-radius:26px;padding:24px 24px 26px;color:#fff;position:relative;overflow:hidden}
+.how li.c1{background:var(--accent)}.how li.c2{background:var(--orange)}.how li.c3{background:var(--green)}
+.how li b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fff;color:var(--ink);font-size:17px}
+.how li h3{font-family:var(--serif);font-size:24px;margin:14px 0 6px;font-weight:800}
+.how li p{margin:0;opacity:.95;font-size:16px}
+.how .fine{color:var(--muted);font-size:14.5px;margin:20px 0 0}
+@media (max-width:860px){
+  .hero-grid{grid-template-columns:1fr;gap:34px;min-height:0}
+  .how ol{grid-template-columns:1fr}
+  .d-frond-l{width:150px;height:300px;left:-70px;top:-20px;opacity:.16}
+  .d-hib-r{width:92px;height:92px;right:-18px;top:2px;opacity:.9}
+  .d-leaf-b{left:auto;right:-36px;bottom:-130px;opacity:.5}
+  .sticker{left:-6px;width:78px;height:78px;font-size:12px}
+  .cmp-hero{box-shadow:9px 9px 0 var(--accent),0 20px 40px rgba(14,90,67,.2)}
+}
 </style>
 </head>
 <body>
 
-<header class="site"><div class="wrap"><div class="brand"><i aria-hidden="true"></i>__BRAND_NAME__</div></div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="hib" cx="0" cy="0" r="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7A1038"/><stop offset=".28" stop-color="#E8317A"/><stop offset="1" stop-color="#FF7A9E"/></radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FB6EE"/><stop offset="1" stop-color="#D4F2FF"/></linearGradient>
+    <symbol id="frond" viewBox="0 0 100 200"><line x1="50" y1="2" x2="50" y2="196" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><ellipse rx="40.0" ry="5.2" transform="translate(50 14) rotate(32) translate(40.0 0)" fill="currentColor"/><ellipse rx="40.0" ry="5.2" transform="translate(50 14) rotate(148) translate(40.0 0)" fill="currentColor"/><ellipse rx="37.4" ry="5.2" transform="translate(50 30) rotate(32) translate(37.4 0)" fill="currentColor"/><ellipse rx="37.4" ry="5.2" transform="translate(50 30) rotate(148) translate(37.4 0)" fill="currentColor"/><ellipse rx="34.8" ry="5.2" transform="translate(50 46) rotate(32) translate(34.8 0)" fill="currentColor"/><ellipse rx="34.8" ry="5.2" transform="translate(50 46) rotate(148) translate(34.8 0)" fill="currentColor"/><ellipse rx="32.2" ry="5.2" transform="translate(50 62) rotate(32) translate(32.2 0)" fill="currentColor"/><ellipse rx="32.2" ry="5.2" transform="translate(50 62) rotate(148) translate(32.2 0)" fill="currentColor"/><ellipse rx="29.6" ry="5.2" transform="translate(50 78) rotate(32) translate(29.6 0)" fill="currentColor"/><ellipse rx="29.6" ry="5.2" transform="translate(50 78) rotate(148) translate(29.6 0)" fill="currentColor"/><ellipse rx="27.0" ry="5.2" transform="translate(50 94) rotate(32) translate(27.0 0)" fill="currentColor"/><ellipse rx="27.0" ry="5.2" transform="translate(50 94) rotate(148) translate(27.0 0)" fill="currentColor"/><ellipse rx="24.4" ry="5.2" transform="translate(50 110) rotate(32) translate(24.4 0)" fill="currentColor"/><ellipse rx="24.4" ry="5.2" transform="translate(50 110) rotate(148) translate(24.4 0)" fill="currentColor"/><ellipse rx="21.8" ry="5.2" transform="translate(50 126) rotate(32) translate(21.8 0)" fill="currentColor"/><ellipse rx="21.8" ry="5.2" transform="translate(50 126) rotate(148) translate(21.8 0)" fill="currentColor"/><ellipse rx="19.2" ry="5.2" transform="translate(50 142) rotate(32) translate(19.2 0)" fill="currentColor"/><ellipse rx="19.2" ry="5.2" transform="translate(50 142) rotate(148) translate(19.2 0)" fill="currentColor"/><ellipse rx="16.6" ry="5.2" transform="translate(50 158) rotate(32) translate(16.6 0)" fill="currentColor"/><ellipse rx="16.6" ry="5.2" transform="translate(50 158) rotate(148) translate(16.6 0)" fill="currentColor"/><ellipse rx="14.0" ry="5.2" transform="translate(50 174) rotate(32) translate(14.0 0)" fill="currentColor"/><ellipse rx="14.0" ry="5.2" transform="translate(50 174) rotate(148) translate(14.0 0)" fill="currentColor"/></symbol>
+    <symbol id="leaf" viewBox="0 0 100 200"><path d="M50 192C8 132 14 52 50 4c36 48 42 128 0 188Z" fill="currentColor"/><path d="M50 192V22M50 70l-22-16M50 100l-28-20M50 130l-24-18M50 70l22-16M50 100l28-20M50 130l24-18" stroke="#fff" stroke-opacity=".35" stroke-width="2.4" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="hibiscus" viewBox="-70 -70 140 140"><path d="M0 0C20-8 34-42 0-62C-34-42-20-8 0 0Z" transform="rotate(0)" fill="url(#hib)"/><path d="M0 0C20-8 34-42 0-62C-34-42-20-8 0 0Z" transform="rotate(72)" fill="url(#hib)"/><path d="M0 0C20-8 34-42 0-62C-34-42-20-8 0 0Z" transform="rotate(144)" fill="url(#hib)"/><path d="M0 0C20-8 34-42 0-62C-34-42-20-8 0 0Z" transform="rotate(216)" fill="url(#hib)"/><path d="M0 0C20-8 34-42 0-62C-34-42-20-8 0 0Z" transform="rotate(288)" fill="url(#hib)"/><circle r="9" fill="#7A1038"/><path d="M0 0 C6-18 14-30 24-40" stroke="#7A1038" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="24" cy="-40" r="3.6" fill="#FFC83D"/><circle cx="29" cy="-37" r="3.6" fill="#FFC83D"/><circle cx="19" cy="-38" r="3.6" fill="#FFC83D"/><circle cx="27" cy="-45" r="3.6" fill="#FFC83D"/></symbol>
+    <symbol id="room" viewBox="0 0 600 400">
+      <rect width="600" height="400" fill="#FBE7CF"/>
+      <rect y="298" width="600" height="102" fill="#D9A06B"/>
+      <path d="M0 322H600M0 348H600M0 376H600" stroke="#C58B57" stroke-width="2"/>
+      <rect x="50" y="48" width="196" height="176" rx="8" fill="#fff"/>
+      <rect x="60" y="58" width="176" height="156" fill="url(#sky)"/>
+      <ellipse cx="100" cy="95" rx="30" ry="11" fill="#fff" opacity=".9"/><ellipse cx="122" cy="88" rx="22" ry="10" fill="#fff" opacity=".9"/>
+      <ellipse cx="200" cy="120" rx="26" ry="9" fill="#fff" opacity=".85"/>
+      <path d="M148 214C150 170 156 140 150 112" stroke="#6B4A2B" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <g color="#1E8F5A"><use href="#frond" x="104" y="64" width="92" height="92" transform="rotate(-12 150 110)"/></g>
+      <rect x="146" y="58" width="5" height="156" fill="#fff"/><rect x="60" y="132" width="176" height="5" fill="#fff"/>
+      <rect x="28" y="36" width="44" height="196" rx="14" fill="#FF8A3D"/><rect x="226" y="36" width="44" height="196" rx="14" fill="#FF8A3D"/>
+      <path d="M40 40V228M54 40V228M240 40V228M254 40V228" stroke="#FFB070" stroke-width="3"/>
+      <circle cx="430" cy="78" r="38" fill="#FFC83D"/><g color="#0E5A43"><use href="#leaf" x="408" y="44" width="44" height="68"/></g>
+      <ellipse cx="320" cy="366" rx="210" ry="26" fill="#12B5B0" opacity=".9"/>
+      <rect x="276" y="128" width="296" height="112" rx="20" fill="#0E5A43"/>
+      <rect x="262" y="232" width="324" height="78" rx="14" fill="#fff"/>
+      <rect x="262" y="256" width="324" height="82" rx="18" fill="#E8317A"/>
+      <rect x="262" y="256" width="324" height="24" rx="12" fill="#FFB3D1"/>
+      <path d="M300 300C340 290 380 312 420 300S500 292 570 304" stroke="#C21D63" stroke-width="3" fill="none" opacity=".55"/>
+      <rect x="296" y="196" width="108" height="56" rx="26" fill="#fff" stroke="#F3D9C0" stroke-width="2"/>
+      <rect x="416" y="196" width="108" height="56" rx="26" fill="#fff" stroke="#F3D9C0" stroke-width="2"/>
+      <rect x="376" y="214" width="66" height="44" rx="14" fill="#FFC83D" transform="rotate(-6 409 236)"/>
+      <rect x="282" y="334" width="14" height="22" fill="#7A4A25"/><rect x="552" y="334" width="14" height="22" fill="#7A4A25"/>
+      <rect x="222" y="268" width="46" height="70" rx="6" fill="#B8743D"/><rect x="222" y="290" width="46" height="3" fill="#8F5527"/>
+      <rect x="240" y="244" width="10" height="26" fill="#8F5527"/><path d="M226 244L264 244L256 208L234 208Z" fill="#FFC83D"/>
+      <path d="M20 392h60l-8-62H28z" fill="#12B5B0"/>
+      <g color="#1E8F5A"><use href="#leaf" x="-6" y="250" width="44" height="90" transform="rotate(-28 16 330)"/><use href="#leaf" x="24" y="236" width="46" height="96"/><use href="#leaf" x="52" y="252" width="44" height="90" transform="rotate(30 74 330)"/></g>
+    </symbol>
+  </defs>
+</svg>
+<header class="site"><div class="wrap"><div class="brand"><svg class="logo" viewBox="0 0 100 200" aria-hidden="true"><use href="#leaf"/></svg>__BRAND_NAME__</div></div></header>
 
 <main>
   <!-- start -->
-  <section class="wrap start" id="start">
-    <div>
-      <h1>Cole o link do seu anúncio. Receba fotos com cara de profissional.</h1>
-      <p class="lead">Buscamos as fotos do seu anúncio no Airbnb e a IA melhora a primeira: deixa o ambiente claro, arruma a cama e tira a bagunça. As outras ficam bloqueadas por enquanto.</p>
-      <form id="form" novalidate>
-        <div class="field">
-          <input type="url" id="url" placeholder="airbnb.com.br/rooms/123456789" aria-label="Link do anúncio no Airbnb" autocomplete="off" spellcheck="false">
-          <button class="primary" id="go" type="submit">Melhorar fotos</button>
+  <section id="start" class="landing">
+    <div class="hero">
+      <svg class="deco d-frond-l" style="color:#0E5A43" aria-hidden="true"><use href="#frond"/></svg>
+      <svg class="deco d-hib-r" aria-hidden="true"><use href="#hibiscus"/></svg>
+      <svg class="deco d-leaf-b" style="color:#12B5B0" aria-hidden="true"><use href="#leaf"/></svg>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <span class="pill">🌴 Primeira foto grátis</span>
+          <h1>Fotos que dão vontade de <em>reservar</em></h1>
+          <p class="lead">Cole o link do seu anúncio e veja a sua foto de capa mais clara, arrumada e fiel ao seu espaço. Em cerca de 1 minuto.</p>
+          <form id="form" novalidate>
+            <label class="flabel" for="url">O link do seu anúncio no Airbnb</label>
+            <input type="url" id="url" placeholder="airbnb.com.br/rooms/123456789" aria-label="Link do anúncio no Airbnb" autocomplete="off" spellcheck="false">
+            <label class="consent"><input type="checkbox" id="consent"><span>Estas são as fotos do meu anúncio, ou tenho permissão para editá-las.</span></label>
+            <div class="err" id="err" role="alert" hidden></div>
+            <button class="primary big" id="go" type="submit">Melhorar minha capa <span aria-hidden="true">→</span></button>
+          </form>
+          <ul class="perks">
+            <li><span>⏱️</span>Pronta em cerca de 1 minuto, sem cadastro</li>
+            <li><span>🌿</span>Fiel ao real: a IA não troca nem inventa móveis</li>
+            <li><span>🔒</span>Suas fotos são apagadas do servidor em 30 minutos</li>
+          </ul>
         </div>
-        <label class="consent"><input type="checkbox" id="consent"><span>Estas são as fotos do meu anúncio, ou tenho permissão para editá-las.</span></label>
-        <div class="err" id="err" role="alert" hidden></div>
-      </form>
-      <ol class="steps"><li><b>1</b> Cole o link</li><li><b>2</b> Melhoramos as fotos</li><li><b>3</b> Baixe o ZIP</li></ol>
+        <div class="hero-visual">
+          <div class="cmp-hero" id="hcmp" style="--x:50%">
+            <div class="layer after" id="hAfter"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#room"/></svg></div>
+            <div class="layer before" id="hBefore"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#room"/></svg></div>
+            <span class="tag l">ANTES</span><span class="tag r">DEPOIS</span>
+            <div class="hline"></div>
+            <div class="hhandle" id="hhandle" role="slider" tabindex="0" aria-label="Comparar antes e depois" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg width="22" height="14" viewBox="0 0 20 14" aria-hidden="true"><path d="M6 2 1.5 7 6 12M14 2l4.5 5L14 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          </div>
+          <p class="hcap" id="hcap">Arraste a alça para comparar · ilustração de exemplo</p>
+          <div class="sticker" aria-hidden="true">1ª foto<br><b>grátis</b></div>
+        </div>
+      </div>
     </div>
+    <section class="wrap how" id="how">
+      <h2>Como funciona</h2>
+      <ol>
+        <li class="c1"><b>1</b><h3>Cole o link</h3><p>Buscamos as fotos públicas do seu anúncio no Airbnb.</p></li>
+        <li class="c2"><b>2</b><h3>A IA cuida da capa</h3><p>Mais luz, cores corrigidas, cama arrumada e bagunça fora, sem mudar o seu espaço.</p></li>
+        <li class="c3"><b>3</b><h3>Compare e baixe</h3><p>Veja o antes e depois, escolha a versão que preferir e baixe a foto.</p></li>
+      </ol>
+      <p class="fine">Por enquanto só a primeira foto de cada anúncio é liberada. As outras aparecem bloqueadas.</p>
+    </section>
   </section>
 
   <!-- working -->
@@ -410,6 +538,28 @@ function fromEvent(e) { const r = cmp.getBoundingClientRect(); setX((e.clientX -
 cmp.addEventListener('pointerdown', e => { cmp.setPointerCapture(e.pointerId); fromEvent(e); });
 cmp.addEventListener('pointermove', e => { if (cmp.hasPointerCapture(e.pointerId)) fromEvent(e); });
 handle.addEventListener('keydown', e => { const v = +handle.getAttribute('aria-valuenow'); if (e.key === 'ArrowLeft') { e.preventDefault(); setX(v - 5); } if (e.key === 'ArrowRight') { e.preventDefault(); setX(v + 5); } });
+
+// ---- hero before/after (illustration, or your own photos if static/hero-before.jpg + hero-after.jpg exist)
+(() => {
+  const box = document.getElementById('hcmp'), hd = document.getElementById('hhandle'); if (!box) return;
+  let user = false;
+  const setX = v => { v = Math.max(3, Math.min(97, v)); box.style.setProperty('--x', v + '%'); hd.setAttribute('aria-valuenow', Math.round(v)); };
+  const at = e => { const r = box.getBoundingClientRect(); setX((e.clientX - r.left) / r.width * 100); };
+  box.addEventListener('pointerdown', e => { user = true; box.setPointerCapture(e.pointerId); at(e); box.onpointermove = at; });
+  box.addEventListener('pointerup', () => { box.onpointermove = null; });
+  hd.addEventListener('keydown', e => { const v = +hd.getAttribute('aria-valuenow'); if (e.key === 'ArrowLeft') { user = true; e.preventDefault(); setX(v - 5); } if (e.key === 'ArrowRight') { user = true; e.preventDefault(); setX(v + 5); } });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) { const t0 = performance.now(); const tick = t => { if (user) return; const k = (t - t0) / 3200; if (k > 1) { setX(50); return; } setX(50 + 26 * Math.sin(k * Math.PI * 2) * (1 - k * .3)); requestAnimationFrame(tick); }; setTimeout(() => requestAnimationFrame(tick), 700); }
+  // real photos, when provided
+  const load = n => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = n; });
+  fetch('/api/config').then(r => r.json()).then(c => c.hero ? Promise.all([load('/hero-before.jpg'), load('/hero-after.jpg')]) : [null, null]).then(([b, a]) => {
+    if (!b || !a) return;
+    b.className = 'demo'; b.alt = ''; a.alt = '';
+    document.getElementById('hBefore').replaceChildren(b); document.getElementById('hAfter').replaceChildren(a);
+    b.classList.remove('demo');
+    document.getElementById('hcap').textContent = 'Arraste a alça para comparar';
+  });
+})();
 })();
 </script>
 </body>

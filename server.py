@@ -274,12 +274,13 @@ TIDY_PAID_MAX = int(os.environ.get("TIDY_PAID_MAX", "15"))         # AI edits pe
 TIDY_FREE_PER_IP_DAY = int(os.environ.get("TIDY_FREE_PER_IP_DAY", "3"))
 TIDY_SLOTS = threading.Semaphore(3)
 TIDY_FREE_HITS = {}
-TIDY_PROMPT = ("Edit this photo from a short-term rental listing. Keep the exact same scene, framing, camera angle, furniture, "
-               "decor and finishes. Only do this: (1) remove small loose clutter (cables, bottles, papers, trash, personal items on surfaces); "
-               "(2) smooth and tighten bed sheets, duvets and pillows so they look neatly made; (3) keep the natural lighting. "
-               "Do NOT add, replace or remove furniture, people, artwork, appliances or any permanent item. Do NOT change wall or floor colours. "
-               "Do NOT turn on TVs, fireplaces or lights. Do not change the sky or the view. The photo must stay truthful to what a guest will find. "
-               "Return only the edited photo, same aspect ratio.")
+TIDY_PROMPT = ("Edit this photo of a short-term rental listing so it looks like it was shot by a professional real-estate photographer on a bright day. "
+               "Keep the exact same room, framing, camera angle, furniture, decor, finishes and layout.\n"
+               "Do: brighten the room and balance the exposure naturally; make colours clean and inviting; make the view through windows and doors "
+               "clear and blue-skied; straighten the bed linen, duvet and pillows so the bed looks neatly made; remove small loose clutter "
+               "(cables, bottles, papers, trash, personal items); keep all lines straight.\n"
+               "Do NOT: add, replace or remove furniture, people, artwork, appliances or any permanent item; change wall, floor or fabric colours; "
+               "add objects. Keep it photorealistic and truthful to what a guest will find. Return only the edited photo, same aspect ratio.")
 
 
 def gemini_tidy(jpeg):

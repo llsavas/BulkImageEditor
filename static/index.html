@@ -389,7 +389,7 @@ function renderAI(p) {
   b.textContent = busyAI ? 'Arrumando… até 30 s' : (p.ai === 'ok' ? '✨ Refazer com IA' : locked ? '🔒 Arrumar com IA' : (p.id === freeId && !unlocked ? '✨ Arrumar com IA (grátis)' : '✨ Arrumar com IA'));
   b.disabled = busyAI;
   $('#aibar').hidden = p.ai !== 'review';
-  if (p.ai === 'review') $('#aitext').textContent = 'Compare: à esquerda sem IA, à direita com IA. Confira se o quarto continua igual ao real antes de usar.';
+  if (p.ai === 'review') $('#aitext').textContent = 'Compare: à esquerda sem IA, à direita com IA. Confira se o quarto continua igual ao real (cama, móveis, objetos) antes de usar.';
 }
 $('#tidy').onclick = async () => {
   const p = photos[sel]; if (!p || busyAI) return;
@@ -438,7 +438,7 @@ function renderViewer() {
 }
 
 // Optional manual step: tidy-up with your own ChatGPT. The prompt forbids adding or changing anything real.
-const GPT_PROMPT = 'Edite esta foto de um anúncio de aluguel por temporada. Mantenha exatamente a mesma cena, o mesmo enquadramento, os mesmos móveis, decoração e acabamentos. Faça apenas: (1) remova pequenos objetos soltos e bagunça (fios, produtos, papéis, lixo); (2) alise e estique lençóis, colchas e almofadas para parecerem bem arrumados; (3) mantenha a iluminação natural. NÃO adicione, troque nem remova móveis, pessoas, quadros, aparelhos ou qualquer item permanente; NÃO mude cores de paredes ou pisos; NÃO ligue TV, lareira ou jatos. A foto precisa continuar fiel ao que o hóspede encontrará.';
+const GPT_PROMPT = 'Edite esta foto de um anúncio de aluguel por temporada para parecer feita por um fotógrafo profissional de imóveis em um dia claro. Mantenha exatamente o mesmo cômodo, enquadramento, ângulo, móveis, decoração, acabamentos e disposição. Faça: clarear o ambiente e equilibrar a exposição de forma natural; deixar as cores limpas e convidativas; deixar a vista pelas janelas e portas clara e com céu azul; esticar lençóis, edredom e travesseiros para a cama parecer bem arrumada; remover pequenos objetos soltos e bagunça (fios, garrafas, papéis, lixo, itens pessoais); manter todas as linhas retas. NÃO adicione, troque nem remova móveis, pessoas, quadros, aparelhos ou qualquer item permanente; NÃO mude cores de paredes, pisos ou tecidos; NÃO adicione objetos. Mantenha fotorrealista e fiel ao que o hóspede vai encontrar. Devolva só a foto editada, na mesma proporção.';
 $('#gpt').onclick = async () => {
   try { await navigator.clipboard.writeText(GPT_PROMPT); $('#gpt').textContent = 'Prompt copiado ✓'; }
   catch (e) { window.prompt('Copie o prompt abaixo (Ctrl+C):', GPT_PROMPT); }

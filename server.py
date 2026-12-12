@@ -323,6 +323,27 @@ def gemini_tidy(jpeg):
     raise UserError("A IA não devolveu uma imagem para essa foto. Tente de novo ou use outra.")
 
 
+
+def do_tidy(job, i):
+    """AI-tidy one photo of a finished job. Raises UserError with a message that is safe to show."""
+    with open(os.path.join(job["dir"], f"{i}_after.jpg"), "rb") as f:
+        src = f.read()
+    ref = Image.open(io.BytesIO(src))
+    with TIDY_SLOTS:
+        out = gemini_tidy(src)
+    if abs(out.width / out.height - ref.width / ref.height) > 0.04:
+        raise UserError("A IA mudou o enquadramento da foto, então descartei. Tente de novo.")
+    if out.width > ref.width:
+        out = out.resize(ref.size, Image.LANCZOS)
+    with open(os.path.join(job["dir"], f"{i}_tidy.jpg"), "wb") as f:
+        f.write(jpeg_bytes(out, 90))
+    with open(os.path.join(job["dir"], f"{i}_tview.jpg"), "wb") as f:
+        f.write(jpeg_bytes(out, 84, 1400))
+    if i not in job["tidy"]:
+        job["tidy"].append(i)
+    return list(out.size)
+
+
 # ---------- outdoor look: blue sky, livelier water and greenery (no AI, nothing is added to the scene) ----------
 
 def _noise(h, w, rng, cells):
@@ -593,6 +614,27 @@ def run_job(job, url, opts):
         job["opts_label"] = opts["label"]
         job["dupes"], job["skipped"] = dupes, skipped
         job["free_id"] = job["items"][0]["id"] if job["items"] else None
+        if GEMINI_API_KEY and job["free_id"] is not None:
+            job["stage"] = "Arrumando a primeira foto com IA"
+            now = time.time()
+            with JOBS_LOCK:
+                hits = [t for t in TIDY_FREE_HITS.get(job.get("ip", ""), []) if now - t < 86400]
+                over = len(hits) >= TIDY_FREE_PER_IP_DAY
+                if not over:
+                    TIDY_FREE_HITS[job.get("ip", "")] = hits + [now]
+                    job["tidy_tries"] += 1
+            if over:
+                job["ai_error"] = "Limite diário de testes grátis atingido. Volte amanhã."
+            else:
+                try:
+                    do_tidy(job, job["free_id"])
+                except UserError as e:
+                    job["ai_error"] = str(e)
+                    job["tidy_tries"] = max(0, job["tidy_tries"] - 1)
+                except Exception as e:
+                    print("auto tidy failed:", type(e).__name__)
+                    job["ai_error"] = "Algo deu errado na IA. A foto segue sem IA."
+                    job["tidy_tries"] = max(0, job["tidy_tries"] - 1)
         job["state"] = "done"
     except UserError as e:
         job["state"], job["error"] = "error", str(e)
@@ -709,13 +751,15 @@ class H(BaseHTTPRequestHandler):
         if not job:
             return self.send(404, {"error": "Esse trabalho expirou. Cole o link de novo."})
         if m.group(2) is None and m.group(3) is None:
-            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy")}
+            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error")}
             return self.send(200, out)
         if job["state"] != "done":
             return self.send(409, {"error": "Ainda não está pronto"})
         if m.group(2) == "zip":
             q = urllib.parse.parse_qs(u.query).get("order", [""])[0]
             order = [int(x) for x in q.split(",") if x.isdigit()][:200]
+            if not job["unlocked"]:
+                order = [x for x in order if x == job["free_id"]]            # locked photos are never handed out
             aq = urllib.parse.parse_qs(u.query).get("ai", [""])[0]
             data = build_zip(job, order, {int(x) for x in aq.split(",") if x.isdigit()})
             if data is None:
@@ -725,9 +769,18 @@ class H(BaseHTTPRequestHandler):
         i = int(m.group(3))
         if i not in {x["id"] for x in job["items"]}:
             return self.send(404, {"error": "Foto não encontrada"})
+        locked = not job["unlocked"] and i != job["free_id"]
+        if locked and m.group(4) != "thumb":
+            return self.send(403, {"error": "Foto bloqueada."})
         try:
-            with open(os.path.join(job["dir"], f"{i}_{m.group(4) if m.group(4) != 'thumb' else 'thumb'}.jpg"), "rb") as f:
-                return self.send(200, f.read(), "image/jpeg", {"Cache-Control": "private, max-age=1800"})
+            with open(os.path.join(job["dir"], f"{i}_{m.group(4)}.jpg"), "rb") as f:
+                data = f.read()
+            if locked:                                                   # only a small, heavily blurred teaser
+                im = Image.open(io.BytesIO(data)).convert("RGB")
+                im.thumbnail((120, 120))
+                data = jpeg_bytes(im.filter(ImageFilter.GaussianBlur(5)).resize((480, round(480 * im.height / im.width)), Image.BILINEAR), 60)
+                return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=60"})
+            return self.send(200, data, "image/jpeg", {"Cache-Control": "private, max-age=1800"})
         except OSError:
             return self.send(404, {"error": "Foto não encontrada"})
 
@@ -771,7 +824,7 @@ class H(BaseHTTPRequestHandler):
             jid = secrets.token_hex(8)
             job = {"state": "working", "stage": "Começando", "title": None, "total": 0, "done": 0, "items": [], "url": url,
                    "created": now, "dir": tempfile.mkdtemp(prefix="polish-"),
-                   "unlocked": False, "tidy": [], "tidy_tries": 0, "free_id": None}
+                   "unlocked": False, "tidy": [], "tidy_tries": 0, "free_id": None, "ai_error": None, "ip": ip}
             JOBS[jid] = job
         opts = make_opts(body)
 
@@ -824,13 +877,8 @@ class H(BaseHTTPRequestHandler):
             if job["unlocked"] and job["tidy_tries"] >= TIDY_PAID_MAX + 2:
                 return self.send(429, {"error": f"Limite de {TIDY_PAID_MAX} fotos com IA por anúncio atingido."})
             job["tidy_tries"] += 1
-        if not TIDY_SLOTS.acquire(timeout=60):
-            return self.send(503, {"error": "Muitos pedidos de IA agora. Tente de novo em um minuto."})
         try:
-            with open(os.path.join(job["dir"], f"{i}_after.jpg"), "rb") as f:
-                src = f.read()
-            ref = Image.open(io.BytesIO(src))
-            out = gemini_tidy(src)
+            dims = do_tidy(job, i)
         except UserError as e:
             job["tidy_tries"] = max(0, job["tidy_tries"] - 1)        # nothing was billed: give the try back
             return self.send(502, {"error": str(e)})
@@ -838,20 +886,8 @@ class H(BaseHTTPRequestHandler):
             print("tidy failed:", type(e).__name__)
             job["tidy_tries"] = max(0, job["tidy_tries"] - 1)
             return self.send(500, {"error": "Algo deu errado na IA. Tente de novo."})
-        finally:
-            TIDY_SLOTS.release()
-        if abs(out.width / out.height - ref.width / ref.height) > 0.04:
-            return self.send(502, {"error": "A IA mudou o enquadramento da foto, então descartei. Tente de novo."})
-        if out.width > ref.width:
-            out = out.resize(ref.size, Image.LANCZOS)
-        full, view = jpeg_bytes(out, 90), jpeg_bytes(out, 84, 1400)
-        with open(os.path.join(job["dir"], f"{i}_tidy.jpg"), "wb") as f:
-            f.write(full)
-        with open(os.path.join(job["dir"], f"{i}_tview.jpg"), "wb") as f:
-            f.write(view)
-        if i not in job["tidy"]:
-            job["tidy"].append(i)
-        return self.send(200, {"ok": True, "dims": list(out.size)})
+        job["ai_error"] = None
+        return self.send(200, {"ok": True, "dims": dims})
 
 
 if __name__ == "__main__":

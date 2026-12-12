@@ -372,10 +372,11 @@ def find_sky(img):
     # dull sky only: low colour, bright, not warm (sunset)
     if float(np.median(sat[sky_px])) > 0.13 or float(np.median(lum[sky_px])) < 0.6 or float(np.median((r - b)[sky_px])) > 0.03:
         return None, 0.0
-    # outdoor check: real ground, greenery or water below, not just walls and ceilings
+    # outdoor check: real greenery below the sky (a blue bed or sofa must not count as "water"), and the sky
+    # must not swallow most of the picture (a ceiling and walls are smooth, grey and bright too)
     below = ~sky_px
-    greenish = ((g > r + 0.03) & (g > b + 0.01)) | ((b > r + 0.10) & (g > r + 0.02) & (sat > 0.25))
-    if float((greenish & below).mean()) < 0.08:
+    greenery = (g > r + 0.03) & (g > b + 0.01) & (sat > 0.10)
+    if float((greenery & below).mean()) < 0.06 or frac > 0.5:
         return None, 0.0
     m = Image.fromarray((run * 255).astype(np.uint8)).resize((w0, h0), Image.BILINEAR)
     m = m.filter(ImageFilter.MaxFilter(3 if w0 < 1000 else 5)).filter(ImageFilter.GaussianBlur(max(1.2, w0 / 800)))

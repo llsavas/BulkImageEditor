@@ -280,22 +280,7 @@ TIDY_PAID_MAX = int(os.environ.get("TIDY_PAID_MAX", "15"))         # AI edits pe
 TIDY_FREE_PER_IP_DAY = int(os.environ.get("TIDY_FREE_PER_IP_DAY", "3"))
 TIDY_SLOTS = threading.Semaphore(3)
 TIDY_FREE_HITS = {}
-TIDY_PROMPT = ("Retouch this short-term rental listing photo like a skilled professional real-estate photographer. "
-               "Same room, same camera angle, same furniture, decor, layout and finishes. The result must look brighter and fresher than the input, but completely natural and real.\n"
-               "EXPOSURE: make the room clearly brighter and airy, but NOT overexposed: keep gentle shading, depth and texture on the ceiling, walls and floor; "
-               "no blown-out or flat white areas; keep natural contrast. Remove the blue, yellow or orange colour cast that artificial lights put on walls, ceiling and floor "
-               "so the colour temperature is neutral daylight.\n"
-               "FABRICS AND OBJECTS KEEP THEIR EXACT ORIGINAL COLOURS: bed linen, sheets, duvet, pillows, towels, sofa, headboard, cushions, curtains, rugs and decor must stay the same hue and tone as in the input. "
-               "Never whiten, recolour or desaturate any fabric: a lavender pillow stays lavender, a taupe duvet stays taupe.\n"
-               "WINDOWS: keep EXACTLY the same view outside, with the same buildings, trees and sky shapes. Only balance the exposure so that view is not blown out. "
-               "Never redraw, replace or invent what is seen through windows or mirrors.\n"
-               "TIDY: make the bed look neatly made, with a tidy duvet and sheets; smooth only the harsh, distracting wrinkles. PILLOWS: plump them so they look full and soft, "
-               "with natural gentle folds and realistic fabric texture; do NOT make them perfectly flat, plastic or rectangular. Remove small loose clutter "
-               "(cables, bottles, papers, trash, personal items); keep vertical lines straight.\n"
-               "REALISM: keep real fabric texture and natural imperfections; the photo must not look over-processed, over-smoothed, CGI or AI-generated.\n"
-               "DO NOT: add, replace or remove furniture, people, artwork, appliances or any permanent item; add objects; change the colour of any fabric or object; change the layout or the view; "
-               "turn on screens or lights that are off; add text, watermarks or borders. It must stay photorealistic and truthful to what a guest will find. "
-               "Return only the edited photo, same aspect ratio, at the highest resolution you can.")
+TIDY_PROMPT = 'Melhore esta fotografia imobiliária para um anúncio premium no Airbnb, utilizando técnicas profissionais de edição fotográfica, sem descaracterizar o ambiente original.\n\nIluminação e exposição\n- Aumente a luminosidade de maneira equilibrada e natural.\n- Recupere detalhes nas sombras e controle as áreas superexpostas.\n- Equilibre a iluminação artificial com a luz natural.\n- Preserve a vista real da janela.\n\nCores e texturas\n- Corrija o balanço de branco, eliminando tons excessivamente azulados ou amarelados.\n- Preserve as cores originais das paredes, móveis e decoração.\n- Utilize saturação moderada e contraste equilibrado.\n- Realce as texturas naturais dos materiais sem exagerar na nitidez.\n\nOrganização e apresentação\n- Alise a roupa de cama, removendo vincos e amassados excessivos.\n- Organize os travesseiros e as toalhas de maneira elegante e natural, seguindo padrões de hotelaria.\n- Corrija pequenas desorganizações visuais, sem adicionar objetos decorativos inexistentes.\n\nComposição fotográfica\n- Corrija suavemente a perspectiva e as linhas verticais, como se a fotografia tivesse sido realizada por um fotógrafo profissional utilizando tripé.\n- Preserve as proporções, dimensões e o enquadramento horizontal original.\n- Não aumente artificialmente o tamanho do ambiente ou dos móveis.\n\nResultado esperado\nUma fotografia clara, convidativa, sofisticada e autêntica, otimizada para aumentar o interesse e o CTR do anúncio no Airbnb.\nO resultado deve parecer uma fotografia real editada profissionalmente no Adobe Lightroom, e não uma imagem gerada por inteligência artificial.\nNão redesenhe o apartamento, não altere sua arquitetura, não substitua móveis, não invente comodidades e não aplique efeitos exagerados de HDR.\n\nDevolva apenas a fotografia editada, na mesma proporção da original.'
 
 
 def _gemini_request(model, b64, size, modalities):

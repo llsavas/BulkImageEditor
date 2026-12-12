@@ -564,6 +564,12 @@ def outdoor_look(img, strength=1.0):
 def process_one(raw, opts):
     img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
     sw, sh = img.size
+    if opts.get("raw"):
+        # no edits of any kind here: the look is left entirely to the AI step. Only orientation and a size cap.
+        if img.width > opts["width"]:
+            img = img.resize((opts["width"], round(img.height * opts["width"] / img.width)), Image.LANCZOS)
+        warn = f"Original pequeno ({sw}×{sh}). O Airbnb pede pelo menos 1024×683." if (sw < 1024 or sh < 683) else None
+        return img, img, warn, (sw, sh), 0.0, False
     tilt = 0.0
     if opts["straighten"]:
         tilt = estimate_tilt(img)
@@ -753,20 +759,13 @@ def build_zip(job, order, ai=()):
             with open(os.path.join(job["dir"], f"{i}_{'tidy' if use_ai else 'after'}.jpg"), "rb") as f:
                 z.writestr(f"{n:02d}.jpg", f.read())
         info = {x["id"]: x for x in job["items"]}
-        notes = [f"Editado a partir de {job['url']}", f"{len(chosen)} fotos, {job['opts_label']}.",
-                 "Aplicado: correção de cor, níveis, exposição, sombras e realces, contraste, cor, nitidez; "
-                 "inclinação corrigida só onde era clara; corte no formato escolhido.",
-                 "Fotos externas: céu nublado trocado por céu azul; água e vegetação mais vivas. Nada mais é adicionado ou removido da cena.",
+        notes = [f"Fonte: {job['url']}", f"{len(chosen)} foto(s).",
                  "Todos os metadados (EXIF, localização, câmera) foram removidos.", ""]
         for n, i in enumerate(chosen, 1):
-            if info[i].get("sky"):
-                notes.append(f"{n:02d}.jpg: céu trocado. Mantenha uma foto com o céu original no anúncio se o tempo costuma ser nublado, para o hóspede saber o que esperar.")
-        for n, i in enumerate(chosen, 1):
             if i in ai and i in job["tidy"]:
-                notes.append(f"{n:02d}.jpg: arrumada com IA (bagunça e lençóis). Revisada e aprovada por você. Só use se continuar fiel ao quarto real.")
-        for n, i in enumerate(chosen, 1):
-            if info[i]["warn"]:
-                notes.append(f"{n:02d}.jpg: {info[i]['warn']}")
+                notes.append(f"{n:02d}.jpg: editada por IA (clareada, cama arrumada, bagunça removida). Revisada e aprovada por você. Só use se continuar fiel ao quarto real.")
+            else:
+                notes.append(f"{n:02d}.jpg: foto original, sem edição.")
         z.writestr("notes.txt", "\n".join(notes))
     return buf.getvalue()
 
@@ -779,20 +778,10 @@ def _safe(fn, *a):
 
 
 def make_opts(body):
-    ratio = {"3:2": 3 / 2, "4:3": 4 / 3, "16:9": 16 / 9}.get(body.get("shape", "3:2"), 1.5)
-    width = {"1920": 1920, "1600": 1600, "1280": 1280}.get(str(body.get("width", "1920")), 1920)
-    strength = body.get("strength", "balanced")
-    if strength not in STRENGTH:
-        strength = "balanced"
-    crop = "blur" if body.get("tall") == "blur" else "smart"
-    bright = body.get("bright", "brighter")
-    if bright not in BRIGHT:
-        bright = "brighter"
-    return {"ratio": ratio, "width": width, "s": STRENGTH[strength], "lvl": BRIGHT[bright], "crop": crop,
-            "organise": bool(body.get("organise", True)), "dedupe": bool(body.get("dedupe", True)),
-            "straighten": bool(body.get("straighten", True)),
-            "outdoor": bool(body.get("outdoor", True)),
-            "label": f"{body.get('shape', '3:2')} até {width}px de largura (originais menores não são ampliados), edição {strength}, brilho {bright}"}
+    # The only look edit is the AI step. Here: no crop, no colour, no sky, no sharpening.
+    return {"raw": True, "ratio": 1.5, "width": 1920, "s": 1.0, "lvl": 1, "crop": "smart", "organise": False, "dedupe": False,
+            "straighten": False, "outdoor": False,
+            "label": "foto original (sem edição manual); o visual é decidido só pela IA"}
 
 
 def cleanup_loop():

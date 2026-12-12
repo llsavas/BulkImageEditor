@@ -28,7 +28,7 @@ header.site{padding:22px 0}
 .brand i{display:block;width:22px;height:16px;border:3px solid var(--accent);border-radius:3px}
 
 /* ---------- start ---------- */
-.start{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:56px;align-items:center;padding-block:36px 72px;min-height:calc(100vh - 150px)}
+.start{display:grid;grid-template-columns:minmax(0,640px);justify-content:center;gap:56px;align-items:center;padding-block:36px 72px;min-height:calc(100vh - 150px)}
 .start h1{font-size:clamp(36px,5.2vw,60px);line-height:1.02;font-weight:700;font-stretch:80%;letter-spacing:-.02em;margin:0 0 18px}
 .start p.lead{font-size:18px;color:var(--muted);max-width:46ch;margin:0 0 28px}
 .field{display:flex;gap:10px}
@@ -152,7 +152,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
   <section class="wrap start" id="start">
     <div>
       <h1>Cole o link do seu anúncio. Receba fotos com cara de profissional.</h1>
-      <p class="lead">Buscamos todas as fotos do seu anúncio no Airbnb, clareamos, azulamos o céu nublado, avivamos água e vegetação, endireitamos o que estiver torto e entregamos tudo em um ZIP.</p>
+      <p class="lead">Buscamos as fotos do seu anúncio no Airbnb e a IA melhora a primeira: deixa o ambiente claro, arruma a cama e tira a bagunça. As outras ficam bloqueadas por enquanto.</p>
       <form id="form" novalidate>
         <div class="field">
           <input type="url" id="url" placeholder="airbnb.com.br/rooms/123456789" aria-label="Link do anúncio no Airbnb" autocomplete="off" spellcheck="false">
@@ -160,29 +160,8 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         </div>
         <label class="consent"><input type="checkbox" id="consent"><span>Estas são as fotos do meu anúncio, ou tenho permissão para editá-las.</span></label>
         <div class="err" id="err" role="alert" hidden></div>
-        <details class="opts">
-          <summary>Opções</summary>
-          <div class="optgrid">
-            <div><span class="lbl">Formato da foto</span><div class="seg" id="shape"><button type="button" data-v="3:2" aria-pressed="true">3:2</button><button type="button" data-v="4:3" aria-pressed="false">4:3</button><button type="button" data-v="16:9" aria-pressed="false">16:9</button></div></div>
-            <div><span class="lbl">Largura em pixels</span><div class="seg" id="width"><button type="button" data-v="1920" aria-pressed="true">1920</button><button type="button" data-v="1600" aria-pressed="false">1600</button><button type="button" data-v="1280" aria-pressed="false">1280</button></div></div>
-            <div><span class="lbl">Intensidade</span><div class="seg" id="strength"><button type="button" data-v="subtle" aria-pressed="false">Suave</button><button type="button" data-v="balanced" aria-pressed="true">Equilibrada</button><button type="button" data-v="vivid" aria-pressed="false">Vívida</button></div></div>
-            <div><span class="lbl">Brilho</span><div class="seg" id="bright"><button type="button" data-v="natural" aria-pressed="false">Natural</button><button type="button" data-v="brighter" aria-pressed="true">Mais claro</button><button type="button" data-v="brightest" aria-pressed="false">Bem claro</button></div></div>
-            <div><span class="lbl">Fotos verticais</span><div class="seg" id="tall"><button type="button" data-v="smart" aria-pressed="true">Corte inteligente</button><button type="button" data-v="blur" aria-pressed="false">Manter inteira</button></div></div>
-            <label class="chk full"><input type="checkbox" id="outdoor" checked>Áreas externas: céu azul quando estiver nublado, água e vegetação mais vivas</label>
-            <label class="chk"><input type="checkbox" id="straighten" checked>Endireitar fotos claramente tortas</label>
-            <p class="optnote full">As fotos nunca são ampliadas. Originais menores que o mínimo do Airbnb são sinalizados.</p>
-          </div>
-        </details>
       </form>
       <ol class="steps"><li><b>1</b> Cole o link</li><li><b>2</b> Melhoramos as fotos</li><li><b>3</b> Baixe o ZIP</li></ol>
-    </div>
-    <div class="art" aria-hidden="true">
-      <svg viewBox="0 0 380 300">
-        <rect id="fr-16:9" x="10" y="64" width="360" height="202.5" rx="4"/>
-        <rect id="fr-4:3" x="45" y="22" width="290" height="217.5" rx="4"/>
-        <rect id="fr-3:2" class="on" x="30" y="44" width="320" height="213" rx="4"/>
-        <text x="190" y="157" text-anchor="middle" id="frtext">3:2</text>
-      </svg>
     </div>
   </section>
 
@@ -243,21 +222,8 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
-const S = { shape: '3:2', width: '1920', tall: 'smart', strength: 'balanced', bright: 'brighter' };
 let jobId = null, timer = null, busy = false;
 let photos = [], removed = new Set(), sel = 0, suggestedId = null, dismissed = false;
-
-function seg(id, key) {
-  document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
-    S[key] = b.dataset.v;
-    document.querySelectorAll(`#${id} button`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    if (key === 'shape') {
-      document.querySelectorAll('.art rect').forEach(r => r.classList.toggle('on', r.id === 'fr-' + S.shape));
-      $('#frtext').textContent = S.shape;
-    }
-  });
-}
-seg('shape', 'shape'); seg('width', 'width'); seg('tall', 'tall'); seg('strength', 'strength'); seg('bright', 'bright');
 
 const show = w => { $('#start').hidden = w !== 'start'; $('#working').hidden = w !== 'working'; $('#result').hidden = w !== 'result'; window.scrollTo(0, 0); };
 const setErr = m => { $('#err').hidden = !m; $('#err').textContent = m || ''; };
@@ -273,8 +239,7 @@ $('#form').onsubmit = async e => {
   show('working'); $('#wstage').textContent = 'Lendo o anúncio'; $('#wcount').textContent = 'Leva cerca de meio minuto.'; $('#bar').style.width = '6%';
   try {
     const r = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, consent: true, shape: S.shape, width: S.width, tall: S.tall, strength: S.strength, bright: S.bright,
-        straighten: $('#straighten').checked, outdoor: $('#outdoor').checked }) });
+      body: JSON.stringify({ url, consent: true }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
     jobId = j.id; poll();

@@ -363,8 +363,8 @@ details.opts[open] summary::after{transform:rotate(180deg)}
       </div>
       <div class="aibar" id="aibar" hidden>
         <span id="aitext"></span>
-        <button class="yes" id="aiyes" type="button" hidden>Usar a versão com IA</button>
-        <button class="no" id="aino" type="button" hidden>Usar sem IA</button>
+        <button class="yes" id="aiyes" type="button" hidden>Melhorada</button>
+        <button class="no" id="aino" type="button" hidden>Original</button>
         <button class="yes" id="airetry" type="button" hidden>Tentar de novo</button>
       </div>
       <div class="viewer">
@@ -576,7 +576,7 @@ function renderAI(p) {
   $('#aitext').textContent = aiBusy ? 'Arrumando a foto… pode levar até 1 minuto.'
     : aiError && !hasAI ? aiError
     : p.ai === 'ok' ? 'Arrumada: mais clara, cama esticada, sem bagunça. Confira se o quarto continua igual ao real (cama, móveis, objetos) antes de usar.'
-    : 'Usando a versão sem IA.';
+    : 'Usando a foto original.';
 }
 $('#aiyes').onclick = () => { photos.find(p => p.id === freeId).ai = 'ok'; renderAll(); };
 $('#aino').onclick = () => { photos.find(p => p.id === freeId).ai = 'off'; renderAll(); };

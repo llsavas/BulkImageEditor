@@ -289,7 +289,7 @@ TIDY_PROMPT = ("Retouch this short-term rental listing photo like a top professi
                "Never whiten, recolour or desaturate any fabric: a lavender pillow stays lavender, a taupe duvet stays taupe. Only smooth them and expose them naturally.\n"
                "WINDOWS: keep EXACTLY the same view outside, with the same buildings, trees and sky shapes. Only balance the exposure so that view is not blown out. "
                "Never redraw, replace or invent what is seen through windows or mirrors.\n"
-               "TIDY: the bed must look hotel-made: the duvet and sheets completely flat, smooth and tight with no wrinkles or creases, pillows plumped and aligned; remove small loose clutter (cables, bottles, papers, trash, personal items); "
+               "TIDY: the bed must look hotel-made: the duvet and sheets completely flat, smooth and tight with no wrinkles or creases. PILLOWS: iron every pillowcase perfectly flat, remove all wrinkles, folds and creases from the pillow fabric, plump the pillows so they look full and firm with crisp clean edges, aligned neatly (keep their exact colour); remove small loose clutter (cables, bottles, papers, trash, personal items); "
                "keep all vertical lines straight.\n"
                "DO NOT: add, replace or remove furniture, people, artwork, appliances or any permanent item; add objects; change the colour of any fabric or object; change the layout or the view; turn on screens or lights "
                "that are off; add text, watermarks or borders. It must stay photorealistic and truthful to what a guest will find. Return only the edited photo, same aspect ratio, "

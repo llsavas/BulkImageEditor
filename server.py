@@ -295,8 +295,22 @@ def gemini_tidy(jpeg):
         with urllib.request.urlopen(req, timeout=100) as r:
             data = json.loads(r.read(40_000_000))
     except urllib.error.HTTPError as e:
-        print("gemini http", e.code)
-        raise UserError("A IA não conseguiu agora (erro %d). Tente de novo em instantes." % e.code if e.code != 429 else "A IA está com muitos pedidos agora. Tente de novo em um minuto.")
+        try:
+            err = json.loads(e.read(20000)).get("error", {})
+        except Exception:
+            err = {}
+        detail = " ".join(str(err.get("message", "")).split())[:300]
+        print("gemini http", e.code, err.get("status"), detail)         # the key is never part of this message
+        low = detail.lower()
+        if e.code == 429 or err.get("status") == "RESOURCE_EXHAUSTED":
+            if "limit: 0" in low or "billing" in low or "free" in low:
+                raise UserError("O Google recusou: essa chave não tem cota para imagens (limite 0). Ative o faturamento do projeto no Google AI Studio e tente de novo.")
+            raise UserError("O Google diz que a cota foi excedida. Espere um minuto e tente de novo. Se continuar, verifique o faturamento da chave. (" + detail[:120] + ")")
+        if e.code in (400, 403) and ("api key" in low or "permission" in low or "billing" in low):
+            raise UserError("O Google recusou a chave ou o projeto: " + detail[:160])
+        if e.code == 404:
+            raise UserError("O modelo %s não foi encontrado. Troque GEMINI_MODEL no Render." % GEMINI_MODEL)
+        raise UserError("A IA não conseguiu agora (erro %d). %s" % (e.code, detail[:140]))
     except Exception as e:
         print("gemini failed:", type(e).__name__)
         raise UserError("A IA não respondeu a tempo. Tente de novo.")

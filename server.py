@@ -27,6 +27,9 @@ if not re.match(r"^#[0-9a-fA-F]{6}$", BRAND_COLOR):
     BRAND_COLOR = "#D91E6B"
 
 JOBS, JOBS_LOCK = {}, threading.Lock()
+import guides
+guides.configure(os.environ.get("SUPABASE_URL", "https://txzbunjcbfsodcurlbsi.supabase.co"), os.environ.get("SUPABASE_KEY", ""))
+GUIDE_HITS = {}
 HITS = {}                                                       # ip -> [timestamps]
 SLOTS = threading.Semaphore(int(os.environ.get("MAX_CONCURRENT_JOBS", "2")))
 
@@ -888,9 +891,19 @@ class H(BaseHTTPRequestHandler):
                 with open(fp, "rb") as f:
                     return self.send(200, f.read(), "image/jpeg", {"Cache-Control": "public, max-age=3600"})
             return self.send(404, {"error": "Not found"})
+        if path == "/criar-guia":
+            import html as Hh
+            with open(os.path.join(STATIC, "criar-guia.html"), "r", encoding="utf8") as f:
+                page = f.read()
+            for k, v in (("__BRAND_NAME__", Hh.escape(BRAND_NAME)), ("__BRAND_COLOR__", BRAND_COLOR), ("__ENABLED__", "1" if guides.enabled() else "")):
+                page = page.replace(k, v)
+            return self.send(200, page, "text/html; charset=utf-8")
+        mg = re.match(r"^/guia/([a-z0-9-]{6,80})(/qr\.svg)?$", path)
+        if mg:
+            return self.get_guide(mg.group(1), bool(mg.group(2)))
         if path == "/api/config":
             return self.send(200, {"ai": AI_ENABLED, "pay_url": PAY_URL, "paid_max": TIDY_PAID_MAX,
-                                   "hero": all(os.path.exists(os.path.join(STATIC, n)) for n in ("hero-before.jpg", "hero-after.jpg"))})
+                                   "guides": guides.enabled(), "hero": all(os.path.exists(os.path.join(STATIC, n)) for n in ("hero-before.jpg", "hero-after.jpg"))})
         m = re.match(r"^/api/jobs/([0-9a-f]{16})(?:/(zip)|/img/(\d+)/(thumb|bview|aview|tview))?$", path)
         if not m:
             return self.send(404, {"error": "Not found"})
@@ -945,6 +958,8 @@ class H(BaseHTTPRequestHandler):
         m = re.match(r"^/api/jobs/([0-9a-f]{16})/(unlock|tidy)$", path)
         if m:
             return self.post_job_action(m.group(1), m.group(2))
+        if path.startswith("/api/guides"):
+            return self.post_guide(path)
         mu = re.match(r"^/api/uploads(?:/([0-9a-f]{16})/(photo|start))?$", path)
         if mu:
             return self.post_upload(mu.group(1), mu.group(2))
@@ -983,6 +998,77 @@ class H(BaseHTTPRequestHandler):
                 run_job(job, url, opts)
         threading.Thread(target=go, daemon=True).start()
         return self.send(202, {"id": jid})
+
+    def base_url(self):
+        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
+        proto = "https" if (TRUST_PROXY and self.headers.get("X-Forwarded-Proto", "https") == "https") else "http"
+        return f"{proto}://{host}" if re.match(r"^[A-Za-z0-9.:-]{1,100}$", host) else ""
+
+    def get_guide(self, slug, qr):
+        if not guides.enabled():
+            return self.send(503, "Guias ainda não estão ligados.", "text/plain; charset=utf-8")
+        try:
+            g = guides.rpc("guide_get", {"p_slug": slug})
+        except Exception:
+            return self.send(502, "Não consegui abrir o guia agora. Tente de novo.", "text/plain; charset=utf-8")
+        if not g:
+            return self.send(404, "Guia não encontrado.", "text/plain; charset=utf-8")
+        base = self.base_url()
+        if qr:
+            return self.send(200, guides.qr_svg(f"{base}/guia/{slug}"), "image/svg+xml", {"Cache-Control": "public, max-age=3600"})
+        page = guides.render(guides.clean(g), BRAND_NAME, BRAND_COLOR, base)
+        return self.send(200, page, "text/html; charset=utf-8", {"Cache-Control": "public, max-age=60", "X-Robots-Tag": "noindex"})
+
+    def post_guide(self, path):
+        if not guides.enabled():
+            return self.send(503, {"error": "Os guias ainda não estão ligados."})
+        ip, now = self.ip(), time.time()
+        with JOBS_LOCK:
+            hits = [t for t in GUIDE_HITS.get(ip, []) if now - t < 600]
+            if len(hits) >= 40:
+                return self.send(429, {"error": "Muitas ações em pouco tempo. Espere alguns minutos."})
+            GUIDE_HITS[ip] = hits + [now]
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if n > 100000:
+                raise ValueError
+            body = json.loads(self.rfile.read(n) or b"{}")
+            assert isinstance(body, dict)
+        except Exception:
+            return self.send(400, {"error": "Pedido inválido."})
+        try:
+            if path == "/api/guides/draft":                       # name + photos from an Airbnb link
+                _, url = parse_listing_url(str(body.get("url", "")))
+                title, photos = fetch_listing(url)
+                urls = [p["url"] for p in photos][:20]
+                return self.send(200, {"title": title, "photos": urls, "listing_url": url})
+            if path == "/api/guides":
+                data = guides.clean(body.get("data"))
+                token = secrets.token_urlsafe(24)
+                for _ in range(3):
+                    slug = guides.new_slug(data["title"])
+                    if guides.rpc("guide_create", {"p_slug": slug, "p_edit_hash": guides.hash_token(token), "p_data": data}):
+                        return self.send(200, {"slug": slug, "token": token})
+                return self.send(500, {"error": "Não consegui criar o guia. Tente de novo."})
+            m = re.match(r"^/api/guides/([a-z0-9-]{6,80})/(load|save)$", path)
+            if m:
+                tok = str(body.get("token", ""))[:100]
+                if not tok:
+                    return self.send(403, {"error": "Link de edição inválido."})
+                h = guides.hash_token(tok)
+                if m.group(2) == "load":
+                    d = guides.rpc("guide_get_edit", {"p_slug": m.group(1), "p_edit_hash": h})
+                    if not d:
+                        return self.send(403, {"error": "Link de edição inválido."})
+                    return self.send(200, {"data": guides.clean(d)})
+                ok = guides.rpc("guide_update", {"p_slug": m.group(1), "p_edit_hash": h, "p_data": guides.clean(body.get("data"))})
+                return self.send(200, {"ok": True}) if ok else self.send(403, {"error": "Link de edição inválido."})
+        except UserError as e:
+            return self.send(400, {"error": str(e)})
+        except Exception as e:
+            print("guide error:", type(e).__name__)
+            return self.send(502, {"error": "Algo deu errado ao falar com o banco de dados. Tente de novo."})
+        return self.send(404, {"error": "Not found"})
 
     def post_upload(self, jid, action):
         ip, now = self.ip(), time.time()

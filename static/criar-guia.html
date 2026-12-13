@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Guia digital do hóspede · __BRAND_NAME__</title>
+<style>
+:root{--accent:__BRAND_COLOR__;--green:#0E5A43;--ink:#15372B;--bg:#FFF7EC;--line:#F0D9BC;--muted:#5A6B60}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:auto;padding:20px 16px 80px}a{color:var(--green)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:10px 0 8px;color:var(--green)}.lead{color:var(--muted);margin:0 0 20px}
+fieldset{background:#fff;border:2px solid var(--line);border-radius:22px;padding:6px 20px 18px;margin:0 0 16px}
+legend{font-weight:800;font-size:19px;color:var(--green);padding:0 8px}
+label{display:block;font-weight:600;margin:14px 0 4px;font-size:15px}small{color:var(--muted);font-weight:400}
+input,textarea,select{width:100%;font:inherit;padding:11px 13px;border:2px solid var(--line);border-radius:14px;background:#FFFCF7;color:var(--ink)}
+textarea{min-height:96px;resize:vertical}input:focus,textarea:focus,select:focus{outline:3px solid color-mix(in srgb,var(--accent) 40%,white);border-color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22px;cursor:pointer;background:var(--accent);color:#fff}button.alt{background:var(--green)}button.ghost{background:#FDEBD3;color:var(--ink)}button:disabled{opacity:.55}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}.photos label{margin:0;position:relative;cursor:pointer}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:3px solid transparent;opacity:.45;display:block}.photos input{position:absolute;opacity:0}.photos input:checked+img{opacity:1;border-color:var(--accent)}
+.tip{display:grid;grid-template-columns:120px 1fr;gap:8px;margin:10px 0;padding-top:10px;border-top:1px dashed var(--line)}.tip .full{grid-column:1/-1}.tip button{padding:6px 12px}
+@media(max-width:560px){.tip{grid-template-columns:1fr}}
+.err{color:#b3261e;font-weight:600;margin:10px 0}.warn{background:#FFF0C7;border-radius:12px;padding:10px 14px;font-size:15px;margin-top:10px}
+.done{background:#fff;border:3px solid var(--green);border-radius:22px;padding:20px;text-align:center}.done img{width:200px;height:200px}
+.link{background:#FDEBD3;border-radius:12px;padding:10px;word-break:break-all;font-size:15px;margin:8px 0}
+.sticky{position:sticky;bottom:0;background:linear-gradient(0deg,var(--bg) 70%,transparent);padding:14px 0 6px}
+</style></head><body><div class="wrap">
+<div class="top"><a href="/" style="text-decoration:none">← __BRAND_NAME__</a><span>🌴 Grátis</span></div>
+<h1>Guia digital do hóspede</h1>
+<p class="lead">Uma página bonita para cada apartamento, com Wi-Fi, check-in, regras e dicas do bairro. O hóspede abre pelo QR code, sem baixar nada.</p>
+<div id="off" class="warn" hidden>Os guias ainda não estão ligados neste site.</div>
+<div id="done" hidden></div>
+<form id="f" novalidate>
+<fieldset><legend>1. Seu anúncio (opcional)</legend>
+<label for="url">Link do Airbnb <small>– buscamos o nome e as fotos para você</small></label>
+<input id="url" type="url" placeholder="airbnb.com.br/rooms/123456789" autocomplete="off">
+<p><button type="button" class="alt" id="fetch">Buscar nome e fotos</button> <span id="fmsg" class="err" hidden></span></p>
+<div id="photos" class="photos"></div>
+<p id="phint" hidden><small>Toque nas fotos para escolher as que aparecem no guia. Use só fotos suas.</small></p>
+</fieldset>
+<fieldset><legend>2. Boas-vindas</legend>
+<label for="title">Nome do apartamento</label><input id="title" maxlength="90" placeholder="Apartamento no Moinhos de Vento">
+<label for="welcome">Mensagem de boas-vindas</label><textarea id="welcome" maxlength="600" placeholder="Que bom ter você aqui! Este guia reúne tudo para a sua estadia ser tranquila."></textarea>
+<div class="row"><div><label for="host_name">Seu nome</label><input id="host_name" maxlength="60"></div>
+<div><label for="host_phone">WhatsApp <small>– com DDD</small></label><input id="host_phone" inputmode="tel" placeholder="51 99999-9999"></div></div>
+</fieldset>
+<fieldset><legend>3. Check-in e check-out</legend>
+<div class="row"><div><label for="checkin_time">Horário de check-in</label><input id="checkin_time" placeholder="15h"></div>
+<div><label for="checkout_time">Horário de check-out</label><input id="checkout_time" placeholder="11h"></div></div>
+<label for="checkin_text">Como entrar <small>– um passo por linha</small></label><textarea id="checkin_text" placeholder="O prédio tem portaria 24 horas&#10;Pegue o elevador até o 5º andar"></textarea>
+<label for="door_code">Código da porta <small>– opcional</small></label><input id="door_code" maxlength="40" autocomplete="off">
+<div class="warn">⚠️ Quem tiver o link do guia vê o código e a senha do Wi-Fi. Por isso o link é longo e secreto. Mande só para hóspedes com reserva e troque o código entre as estadias.</div>
+<label for="checkout_text">Lembretes de saída <small>– um por linha</small></label><textarea id="checkout_text" placeholder="Feche a porta ao sair&#10;Leve o lixo até o térreo"></textarea>
+</fieldset>
+<fieldset><legend>4. Wi-Fi</legend>
+<div class="row"><div><label for="wifi_name">Nome da rede</label><input id="wifi_name" maxlength="60" autocomplete="off"></div>
+<div><label for="wifi_pass">Senha</label><input id="wifi_pass" maxlength="80" autocomplete="off"></div></div>
+</fieldset>
+<fieldset><legend>5. Regras e a casa</legend>
+<label for="rules">Regras da casa <small>– uma por linha</small></label><textarea id="rules" placeholder="Não é permitido fumar&#10;Silêncio das 22h às 7h&#10;Proibido festas e eventos"></textarea>
+<label for="house">Como usar a casa <small>– aparelhos e avisos, um por linha</small></label><textarea id="house" placeholder="A voltagem é 110V&#10;Ar-condicionado: controle na gaveta da sala&#10;Café: máquina de cápsulas na bancada"></textarea>
+<label for="contacts">Outros contatos <small>– portaria, limpeza… um por linha</small></label><textarea id="contacts" style="min-height:70px" placeholder="Portaria: (51) 3333-3333"></textarea>
+</fieldset>
+<fieldset><legend>6. A região</legend>
+<label for="area">Bairro e cidade <small>– usado para os links de mapa</small></label><input id="area" maxlength="120" placeholder="Moinhos de Vento, Porto Alegre">
+<p><small>Com o bairro preenchido, o guia já mostra atalhos de mapa para restaurantes, mercados, farmácias e parques. Abaixo, acrescente as suas dicas favoritas.</small></p>
+<div id="tips"></div><button type="button" class="ghost" id="addtip">+ Adicionar dica</button>
+<label for="getting_there">Como chegar <small>– estacionamento, ônibus, aplicativos. Um por linha</small></label><textarea id="getting_there" style="min-height:70px"></textarea>
+</fieldset>
+<div id="ferr" class="err" hidden></div>
+<div class="sticky"><button id="save" type="submit" style="width:100%;padding:15px">Salvar e gerar o guia</button></div>
+</form></div>
+<script>
+const $=s=>document.querySelector(s); const ENABLED='__ENABLED__';
+let slug=null, token=null, photos=[], picked=new Set(), listing='';
+if(!ENABLED) $('#off').hidden=false;
+const F=['title','welcome','host_name','host_phone','checkin_time','checkin_text','door_code','checkout_time','checkout_text','wifi_name','wifi_pass','rules','house','contacts','area','getting_there'];
+const CATS=[['eat','Onde comer'],['see','O que visitar'],['shop','Compras'],['other','Outra dica']];
+function addTip(t){t=t||{cat:'eat',name:'',note:''};const d=document.createElement('div');d.className='tip';
+ d.innerHTML='<select>'+CATS.map(c=>`<option value="${c[0]}"${c[0]===t.cat?' selected':''}>${c[1]}</option>`).join('')+'</select><input maxlength="100" placeholder="Nome do lugar"><textarea class="full" maxlength="240" style="min-height:60px" placeholder="Por que vale a pena?"></textarea><button type="button" class="ghost">Remover</button>';
+ d.querySelector('input').value=t.name;d.querySelector('textarea').value=t.note;d.querySelector('button').onclick=()=>d.remove();$('#tips').append(d);}
+$('#addtip').onclick=()=>addTip();
+function drawPhotos(){const box=$('#photos');box.textContent='';photos.forEach(u=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.checked=picked.has(u);c.onchange=()=>c.checked?picked.add(u):picked.delete(u);const i=document.createElement('img');i.loading='lazy';i.alt='';i.src=u+'?im_w=240';l.append(c,i);box.append(l);});$('#phint').hidden=!photos.length;}
+async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||'Algo deu errado.');return j;}
+$('#fetch').onclick=async()=>{const b=$('#fetch'),m=$('#fmsg');m.hidden=true;b.disabled=true;b.textContent='Buscando…';
+ try{const j=await api('/api/guides/draft',{url:$('#url').value});listing=j.listing_url;if(!$('#title').value)$('#title').value=j.title||'';photos=j.photos;picked=new Set(photos.slice(0,12));drawPhotos();}
+ catch(e){m.textContent=e.message;m.hidden=false;} b.disabled=false;b.textContent='Buscar nome e fotos';};
+function collect(){const d={listing_url:listing,photos:photos.filter(u=>picked.has(u))};F.forEach(k=>d[k]=$('#'+k).value);
+ d.places=[...document.querySelectorAll('.tip')].map(t=>({cat:t.querySelector('select').value,name:t.querySelector('input').value,note:t.querySelector('textarea').value})).filter(p=>p.name.trim());return d;}
+function fill(d){F.forEach(k=>{$('#'+k).value=Array.isArray(d[k])?d[k].join('\n'):(d[k]||'');});listing=d.listing_url||'';photos=d.photos||[];picked=new Set(photos);drawPhotos();$('#tips').textContent='';(d.places||[]).forEach(addTip);}
+function showDone(){const base=location.origin,g=`${base}/guia/${slug}`,e=`${base}/criar-guia#${slug}.${token}`;const D=$('#done');D.hidden=false;
+ D.innerHTML=`<h2 style="margin:0 0 6px;color:var(--green)">Seu guia está no ar 🎉</h2><p>Mande este link ou imprima o QR code e deixe no apartamento.</p><img alt="QR code do guia" src="/guia/${slug}/qr.svg"><div class="link"><a href="${g}" target="_blank" rel="noopener">${g}</a></div><p><a href="${g}" target="_blank" rel="noopener"><button type="button">Ver o guia</button></a> <button type="button" class="ghost" id="cp1">Copiar link</button></p><div class="warn"><b>Guarde o seu link de edição.</b> É a única forma de mudar este guia depois. Não o envie aos hóspedes.</div><div class="link">${e}</div><p><button type="button" class="ghost" id="cp2">Copiar link de edição</button></p>`;
+ $('#cp1').onclick=()=>navigator.clipboard.writeText(g);$('#cp2').onclick=()=>navigator.clipboard.writeText(e);D.scrollIntoView({behavior:'smooth'});}
+$('#f').onsubmit=async ev=>{ev.preventDefault();const er=$('#ferr');er.hidden=true;if(!ENABLED)return;
+ if(!$('#title').value.trim()){er.textContent='Dê um nome ao apartamento.';er.hidden=false;return;}
+ const b=$('#save');b.disabled=true;b.textContent='Salvando…';
+ try{if(slug&&token){await api(`/api/guides/${slug}/save`,{token,data:collect()});}else{const j=await api('/api/guides',{data:collect()});slug=j.slug;token=j.token;history.replaceState(null,'','#'+slug+'.'+token);}
+  showDone();b.textContent='Salvar alterações';}catch(e){er.textContent=e.message;er.hidden=false;b.textContent=slug?'Salvar alterações':'Salvar e gerar o guia';}b.disabled=false;};
+(async()=>{const m=location.hash.slice(1).match(/^([a-z0-9-]{6,80})\.([\w-]{10,100})$/);if(m&&ENABLED){try{const j=await api(`/api/guides/${m[1]}/load`,{token:m[2]});slug=m[1];token=m[2];fill(j.data);$('#save').textContent='Salvar alterações';showDone();window.scrollTo(0,0);}catch(e){$('#ferr').textContent='Não consegui abrir este guia para edição. Confira o link.';$('#ferr').hidden=false;}}else addTip();})();
+</script></body></html>

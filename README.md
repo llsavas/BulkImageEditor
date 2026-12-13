@@ -62,3 +62,8 @@ Por padrão só a primeira foto é processada; as outras aparecem borradas e blo
 
 ### OpenAI (opcional, preferido quando existe)
 `OPENAI_API_KEY` (e `OPENAI_MODEL`, padrão `gpt-image-2`). Se existir, o site usa a OpenAI para a edição; senão, o Gemini.
+
+## Guia digital do hóspede (`/criar-guia`)
+Uma página pública por apartamento (`/guia/<slug>`), com QR code e link secreto de edição. Os dados ficam no Supabase
+(tabela `guide_guides`, acessada só por funções RPC). Variáveis no Render: `SUPABASE_KEY` (chave *publishable*) e,
+opcionalmente, `SUPABASE_URL`.

@@ -109,7 +109,11 @@ def fetch_listing_full(url):
 def listing_details(page):
     """What the Airbnb page itself says: description, house rules, amenities, check-in hints, city and coordinates.
     Never invents anything: a field that is not on the page stays empty."""
-    out = {"welcome": "", "rules": [], "house": [], "checkin_text": [], "area": "", "geo": ""}
+    out = {"welcome": "", "rules": [], "house": [], "checkin_text": [], "area": "", "geo": "", "host_id": "", "guide_id": ""}
+    m = re.search(r'"hostId":"(\d{3,20})"', page)
+    out["host_id"] = m.group(1) if m else ""
+    m = re.search(r'/guidebooks/(\d{3,20})', page)
+    out["guide_id"] = m.group(1) if m else ""
     dec = json.JSONDecoder()
 
     def obj_at(i):
@@ -154,6 +158,56 @@ def listing_details(page):
                     out["checkin_text"].append(f"{a['title']}: {sub}")
     except Exception:
         pass
+    return out
+
+
+def listing_extras(det):
+    """Public pages linked from the listing: the host's profile (name, photo) and the host's own guidebook (places to eat, see...)."""
+    out = {"host_name": "", "host_photo": "", "places": []}
+
+    def host():
+        if not det.get("host_id"):
+            return
+        d, f = http_get(f"https://pt.airbnb.com/users/show/{det['host_id']}", MAX_PAGE_BYTES, timeout=25)
+        t = d.decode("utf8", "replace")
+        m = re.search(r'"smartName":"([^"]{1,60})","displayFirstName":"[^"]*","isSuperhost":(?:true|false),"profilePictureUrl":"(https://a0\.muscache\.com/[^"?]+)', t)
+        if m:
+            out["host_name"], out["host_photo"] = json.loads('"' + m.group(1) + '"'), m.group(2)
+
+    def book():
+        if not det.get("guide_id"):
+            return
+        d, f = http_get(f"https://pt.airbnb.com/s/guidebooks?refinement_paths[]=/guidebooks/{det['guide_id']}", 6 * 1024 * 1024, timeout=30)
+        t = d.decode("utf8", "replace")
+        dec = json.JSONDecoder()
+        per = {}
+        for m in re.finditer(r'\{"__typename":"DoraExploreV3GuidebookThemedListsSection"', t):
+            try:
+                sec, _ = dec.raw_decode(t[m.start():])
+            except Exception:
+                continue
+            title = (sec.get("title") or "").lower()
+            cat = ("eat" if re.search(r"food|comer|comida|restaur|caf[eé]|bar|gastro", title) else
+                   "shop" if re.search(r"shop|compra|mercad|loja", title) else
+                   "see" if re.search(r"sight|visit|passeio|parque|pra[cç]a|atra|atividade|museu|cultura|igreja|turis", title) else "other")
+            for it in sec.get("items") or []:
+                name = str(it.get("name") or "").strip()
+                if name:
+                    c2 = ("shop" if re.search(r"shopping|floricult|loja", name, re.I) else
+                          "see" if re.search(r"skate|parque|praia|museu|est[aá]dio|igreja|church|wake|santu[aá]rio|pra[cç]a|casa de cultura|funda[cç][aã]o|cais", name, re.I) else cat)
+                    per.setdefault(c2, []).append({"cat": c2, "name": name[:100], "note": str(it.get("tip") or "").strip()[:240],
+                                                    "geo": f"{float(it['latString']):.5f},{float(it['lngString']):.5f}" if it.get("latString") and it.get("lngString") else "",
+                                                    "n": int(it.get("recommendationsCount") or 0)})
+        for cat, items in per.items():
+            items.sort(key=lambda x: -x["n"])
+            out["places"] += [{k: v for k, v in x.items() if k != "n"} for x in items[:8]]
+
+    with ThreadPoolExecutor(2) as ex:
+        for fu in [ex.submit(host), ex.submit(book)]:
+            try:
+                fu.result()
+            except Exception as e:
+                print("extras failed:", type(e).__name__)
     return out
 
 
@@ -1150,6 +1204,7 @@ class H(BaseHTTPRequestHandler):
                 except UserError:
                     title, photos, details = fetch_listing_full(url)
                 urls = [p["url"] for p in photos][:20]
+                details.update(listing_extras(details))
                 return self.send(200, {"title": title, "photos": urls, "listing_url": url, "details": details})
             if path == "/api/guides":
                 data = guides.clean(body.get("data"))

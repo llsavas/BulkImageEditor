@@ -26,6 +26,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22
 <div class="top"><a href="/" style="text-decoration:none">← __BRAND_NAME__</a><span>🌴 Grátis</span></div>
 <h1>Guia digital do hóspede</h1>
 <p class="lead">Uma página bonita para cada apartamento, com Wi-Fi, check-in, regras e dicas do bairro. Escreva em português: o guia é traduzido para inglês e espanhol automaticamente. O hóspede abre pelo QR code, sem baixar nada.</p>
+<datalist id="tin"><option value="14h"><option value="15h"><option value="16h"><option value="Flexível, combine com o anfitrião"></datalist><datalist id="tout"><option value="10h"><option value="11h"><option value="12h"></datalist>
 <div id="off" class="warn" hidden>Os guias ainda não estão ligados neste site.</div>
 <div id="done" hidden></div>
 <form id="f" novalidate>
@@ -43,8 +44,8 @@ button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22
 <div><label for="host_phone">WhatsApp <small>– com DDD</small></label><input id="host_phone" inputmode="tel" placeholder="51 99999-9999"></div></div>
 </fieldset>
 <fieldset><legend>3. Check-in e check-out</legend>
-<div class="row"><div><label for="checkin_time">Horário de check-in</label><input id="checkin_time" placeholder="15h"></div>
-<div><label for="checkout_time">Horário de check-out</label><input id="checkout_time" placeholder="11h"></div></div>
+<div class="row"><div><label for="checkin_time">Horário de check-in</label><input id="checkin_time" placeholder="15h" list="tin"></div>
+<div><label for="checkout_time">Horário de check-out</label><input id="checkout_time" placeholder="11h" list="tout"></div></div>
 <label for="checkin_text">Como entrar <small>– um passo por linha</small></label><textarea id="checkin_text" placeholder="O prédio tem portaria 24 horas&#10;Pegue o elevador até o 5º andar"></textarea>
 <label for="door_code">Código da porta <small>– opcional</small></label><input id="door_code" maxlength="40" autocomplete="off">
 <div class="warn">⚠️ Quem tiver o link do guia vê o código e a senha do Wi-Fi. Por isso o link é longo e secreto. Mande só para hóspedes com reserva e troque o código entre as estadias.</div>
@@ -70,11 +71,11 @@ button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22
 </form></div>
 <script>
 const $=s=>document.querySelector(s); const ENABLED='__ENABLED__';
-let slug=null, token=null, photos=[], picked=new Set(), listing='', geo='';
+let slug=null, token=null, photos=[], picked=new Set(), listing='', geo='', hostPhoto='';
 if(!ENABLED) $('#off').hidden=false;
 const F=['title','welcome','host_name','host_phone','checkin_time','checkin_text','door_code','checkout_time','checkout_text','wifi_name','wifi_pass','rules','house','contacts','area','getting_there'];
 const CATS=[['eat','Onde comer'],['see','O que visitar'],['shop','Compras'],['other','Outra dica']];
-function addTip(t){t=t||{cat:'eat',name:'',note:''};const d=document.createElement('div');d.className='tip';
+function addTip(t){t=t||{cat:'eat',name:'',note:''};const d=document.createElement('div');d.className='tip';d.dataset.geo=t.geo||'';
  d.innerHTML='<select>'+CATS.map(c=>`<option value="${c[0]}"${c[0]===t.cat?' selected':''}>${c[1]}</option>`).join('')+'</select><input maxlength="100" placeholder="Nome do lugar"><textarea class="full" maxlength="240" style="min-height:60px" placeholder="Por que vale a pena?"></textarea><button type="button" class="ghost">Remover</button>';
  d.querySelector('input').value=t.name;d.querySelector('textarea').value=t.note;d.querySelector('button').onclick=()=>d.remove();$('#tips').append(d);}
 $('#addtip').onclick=()=>addTip();
@@ -85,12 +86,13 @@ $('#fetch').onclick=async()=>{const b=$('#fetch'),m=$('#fmsg');m.hidden=true;m.c
  try{const j=await api('/api/guides/draft',{url:$('#url').value});listing=j.listing_url;if(!$('#title').value)$('#title').value=j.title||'';photos=j.photos;picked=new Set(photos.slice(0,12));drawPhotos();
   const d=j.details||{},got=[];geo=d.geo||geo;
   const put=(id,v,label)=>{const el=$('#'+id),val=Array.isArray(v)?v.join('\n'):(v||'');if(val&&!el.value.trim()){el.value=val;got.push(label);}};
-  put('welcome',d.welcome,'descrição');put('rules',d.rules,'regras da casa');put('house',d.house,'comodidades');put('checkin_text',d.checkin_text,'como entrar');put('area',d.area,'cidade');
+  put('welcome',d.welcome,'descrição');put('rules',d.rules,'regras da casa');put('house',d.house,'comodidades');put('checkin_text',d.checkin_text,'como entrar');put('area',d.area,'cidade');put('host_name',d.host_name,'nome do anfitrião');if(d.host_photo){hostPhoto=d.host_photo;if(!got.includes('foto do anfitrião'))got.push('foto do anfitrião');}
+  if(d.places&&d.places.length&&!document.querySelector('.tip input')?.value){$('#tips').textContent='';d.places.forEach(addTip);got.push(d.places.length+' dicas do seu guia no Airbnb');}
   m.className='ok';m.textContent=got.length?'Puxei do Airbnb: nome, fotos'+', '+got.join(', ')+'. Confira e complete o resto (Wi-Fi, horários, código).':'Puxei o nome e as fotos.';m.hidden=false;}
  catch(e){m.className='err';m.textContent=e.message;m.hidden=false;} b.disabled=false;b.textContent='Buscar do Airbnb';};
-function collect(){const d={listing_url:listing,geo,photos:photos.filter(u=>picked.has(u))};F.forEach(k=>d[k]=$('#'+k).value);
- d.places=[...document.querySelectorAll('.tip')].map(t=>({cat:t.querySelector('select').value,name:t.querySelector('input').value,note:t.querySelector('textarea').value})).filter(p=>p.name.trim());return d;}
-function fill(d){F.forEach(k=>{$('#'+k).value=Array.isArray(d[k])?d[k].join('\n'):(d[k]||'');});listing=d.listing_url||'';geo=d.geo||'';photos=d.photos||[];picked=new Set(photos);drawPhotos();$('#tips').textContent='';(d.places||[]).forEach(addTip);}
+function collect(){const d={listing_url:listing,geo,host_photo:hostPhoto,photos:photos.filter(u=>picked.has(u))};F.forEach(k=>d[k]=$('#'+k).value);
+ d.places=[...document.querySelectorAll('.tip')].map(t=>({cat:t.querySelector('select').value,name:t.querySelector('input').value,note:t.querySelector('textarea').value,geo:t.dataset.geo||''})).filter(p=>p.name.trim());return d;}
+function fill(d){F.forEach(k=>{$('#'+k).value=Array.isArray(d[k])?d[k].join('\n'):(d[k]||'');});listing=d.listing_url||'';geo=d.geo||'';hostPhoto=d.host_photo||'';photos=d.photos||[];picked=new Set(photos);drawPhotos();$('#tips').textContent='';(d.places||[]).forEach(addTip);}
 function showDone(tr){const base=location.origin,g=`${base}/guia/${slug}`,e=`${base}/criar-guia#${slug}.${token}`;const D=$('#done');D.hidden=false;
  D.innerHTML=`<h2 style="margin:0 0 6px;color:var(--green)">Seu guia está no ar 🎉</h2><p>Mande este link ou imprima o QR code e deixe no apartamento.</p><p class="lead" style="margin:0 0 8px">${tr?'🌐 O guia também abre em <b>inglês</b> e <b>espanhol</b> (botões PT · EN · ES no topo). O idioma segue o do celular do hóspede.':'⚠️ Não consegui traduzir agora, então o guia está só em português. Salve de novo mais tarde para tentar outra vez.'}</p><img alt="QR code do guia" src="/guia/${slug}/qr.svg"><div class="link"><a href="${g}" target="_blank" rel="noopener">${g}</a></div><p><a href="${g}" target="_blank" rel="noopener"><button type="button">Ver o guia</button></a> <button type="button" class="ghost" id="cp1">Copiar link</button></p><div class="warn"><b>Guarde o seu link de edição.</b> É a única forma de mudar este guia depois. Não o envie aos hóspedes.</div><div class="link">${e}</div><p><button type="button" class="ghost" id="cp2">Copiar link de edição</button></p>`;
  $('#cp1').onclick=()=>navigator.clipboard.writeText(g);$('#cp2').onclick=()=>navigator.clipboard.writeText(e);D.scrollIntoView({behavior:'smooth'});}

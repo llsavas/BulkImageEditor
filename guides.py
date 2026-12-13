@@ -119,6 +119,19 @@ def pick_lang(q, accept):
     return "pt"
 
 
+def _geo(v):
+    v = _s(v, 30)
+    return v if re.match(r"^-?\d{1,3}\.\d+,-?\d{1,3}\.\d+$", v) else ""
+
+
+def _photo(u):
+    try:
+        p = urllib.parse.urlparse(str(u))
+    except Exception:
+        return ""
+    return f"https://{PHOTO_HOST}{p.path}" if p.scheme == "https" and p.hostname == PHOTO_HOST and len(str(u)) < 400 else ""
+
+
 def clean(d):
     d = d if isinstance(d, dict) else {}
     photos = []
@@ -130,17 +143,17 @@ def clean(d):
         if p.scheme == "https" and p.hostname == PHOTO_HOST and len(str(u)) < 400:
             photos.append(f"https://{PHOTO_HOST}{p.path}")
     places = []
-    for x in (d.get("places") or [])[:30]:
+    for x in (d.get("places") or [])[:40]:
         if isinstance(x, dict) and _s(x.get("name"), 100):
             cat = x.get("cat") if x.get("cat") in ("eat", "see", "shop", "other") else "other"
-            places.append({"cat": cat, "name": _s(x.get("name"), 100), "note": _s(x.get("note"), 240)})
+            places.append({"cat": cat, "name": _s(x.get("name"), 100), "note": _s(x.get("note"), 240), "geo": _geo(x.get("geo"))})
     listing = _s(d.get("listing_url"), 200)
     if not re.match(r"^https://(www\.)?airbnb\.[a-z.]{2,6}/rooms/\d+", listing):
         listing = ""
     return {
         "title": _s(d.get("title"), 90) or "Meu apartamento",
         "welcome": _s(d.get("welcome"), 600),
-        "host_name": _s(d.get("host_name"), 60),
+        "host_name": _s(d.get("host_name"), 60), "host_photo": _photo(d.get("host_photo")),
         "host_phone": re.sub(r"\D", "", _s(d.get("host_phone"), 30))[:15],
         "listing_url": listing,
         "photos": list(dict.fromkeys(photos)),
@@ -151,7 +164,7 @@ def clean(d):
         "rules": _lines(d.get("rules"), 25), "house": _lines(d.get("house"), 40, 500),
         "contacts": _lines(d.get("contacts"), 12),
         "area": _s(d.get("area"), 120), "places": places,
-        "geo": (lambda v: v if re.match(r"^-?\d{1,3}\.\d+,-?\d{1,3}\.\d+$", v) else "")(_s(d.get("geo"), 30)),
+        "geo": _geo(d.get("geo")),
         "getting_there": _lines(d.get("getting_there"), 12),
         "i18n": clean_i18n(d.get("i18n")), "i18n_src": _s(d.get("i18n_src"), 64),
     }
@@ -183,7 +196,8 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
     if d["welcome"]:
         parts.append(f'<p>{E(d["welcome"])}</p>')
     if d["host_name"]:
-        parts.append(f'<p class="muted">{T["host"]}: <b>{E(d["host_name"])}</b></p>')
+        ph = f'<img class="hostph" src="{E(d["host_photo"])}?im_w=240" alt="">' if d["host_photo"] else ""
+        parts.append(f'<div class="hostrow">{ph}<p class="muted">{T["host"]}: <b>{E(d["host_name"])}</b></p></div>')
     if parts:
         secs.append(("boas-vindas", "👋", T["welcome"], "".join(parts)))
     ci = []
@@ -223,7 +237,7 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
             continue
         reg.append(f"<h3>{names[cat]}</h3>")
         for p in its:
-            q = f'{p["name"]} {area}'.strip()
+            q = f'{p["name"]} {p.get("geo") or area}'.strip()
             reg.append(f'<div class="place"><b>{E(p["name"])}</b>' + (f'<p>{E(p["note"])}</p>' if p["note"] else "") +
                        f'<a href="{E(maps_url(q))}" target="_blank" rel="noopener">{T["map"]} ↗</a></div>')
     if area or d.get("geo"):
@@ -271,6 +285,7 @@ h2{{margin:0 0 10px;font-size:22px;color:var(--green)}}h3{{margin:16px 0 6px;fon
 .gal{{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}}.gal img{{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block}}
 .place{{border-top:1px solid var(--line);padding:10px 0}}.place p{{margin:2px 0 4px;color:#3b4d43}}.place a,.chips a{{color:var(--green);font-weight:700}}
 .chips{{display:flex;flex-wrap:wrap;gap:8px}}.chips a{{background:#FDEBD3;border-radius:999px;padding:8px 14px;text-decoration:none}}
+  .hostrow{{display:flex;align-items:center;gap:12px}}.hostph{{width:56px;height:56px;border-radius:50%;object-fit:cover}}
 footer{{text-align:center;color:#5A6B60;font-size:14px;padding:0 16px 40px}}footer a{{color:var(--green)}}
 </style></head><body>
 <header>{cover}<div class="lang">{switch}</div><div class="hd"><small>{T["guide"]}</small><h1>{E(d["title"])}</h1></div></header>

@@ -64,6 +64,11 @@ def http_get(url, limit, timeout=30):
 
 
 def fetch_listing(url):
+    t, p, _ = fetch_listing_full(url)
+    return t, p
+
+
+def fetch_listing_full(url):
     try:
         data, final = http_get(url, MAX_PAGE_BYTES)
     except urllib.error.HTTPError as e:
@@ -98,7 +103,58 @@ def fetch_listing(url):
         photos.append({"url": u, "tags": tagmap.get(u, []), "native": nativemap.get(u)})
     if not photos:
         raise UserError("Não encontrei fotos nessa página. O Airbnb pode ter mudado a página ou me bloqueado.")
-    return title or "Airbnb listing", photos[:MAX_PHOTOS]
+    return title or "Airbnb listing", photos[:MAX_PHOTOS], listing_details(html)
+
+
+def listing_details(page):
+    """What the Airbnb page itself says: description, house rules, amenities, check-in hints, city and coordinates.
+    Never invents anything: a field that is not on the page stays empty."""
+    out = {"welcome": "", "rules": [], "house": [], "checkin_text": [], "area": "", "geo": ""}
+    dec = json.JSONDecoder()
+
+    def obj_at(i):
+        return dec.raw_decode(page[i:])[0]
+    try:
+        m = re.search(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)
+        if m:
+            ld = json.loads(m.group(1))
+            desc = re.sub(r"\s+", " ", str(ld.get("description") or "")).strip()
+            out["welcome"] = desc[:600]
+            out["area"] = str((ld.get("address") or {}).get("addressLocality") or "")[:100]
+            if isinstance(ld.get("latitude"), (int, float)) and isinstance(ld.get("longitude"), (int, float)):
+                out["geo"] = f"{ld['latitude']:.4f},{ld['longitude']:.4f}"
+    except Exception:
+        pass
+    try:
+        i = page.index('"rules":{"__typename":"StaysPdpRuleDetails"')
+        r = obj_at(page.index("{", i + 7))
+        for g in r.get("groupItems") or []:
+            for it in g.get("items") or []:
+                t = (it.get("title") or "").strip()
+                d = ((it.get("description") or {}).get("text") or "").strip() if isinstance(it.get("description"), dict) else ""
+                if t:
+                    out["rules"].append(f"{t}: {d}" if d and len(d) < 80 else t)
+    except Exception:
+        pass
+    try:
+        seen = set()
+        for m in re.finditer(r'\{"__typename":"AmenityItemsGroup"', page):
+            g = obj_at(m.start())
+            if g.get("id") in seen:
+                continue
+            seen.add(g.get("id"))
+            have = [a for a in g.get("amenities") or [] if a.get("available") and a.get("title")]
+            if not have or not g.get("title") or "incluso" in g["title"].lower() or "not included" in g["title"].lower():
+                continue
+            names = [re.sub(r"^Other\s+|\s+Other$", "", a["title"]).strip() for a in have][:14]
+            out["house"].append(f"{g.get('title')}: " + ", ".join(names))
+            for a in have:
+                sub = ((a.get("subtitle") or {}).get("text") or "").strip()
+                if sub and any(k in a["title"].lower() for k in ("teclado", "caixa", "fechadura", "porteiro", "check-in")):
+                    out["checkin_text"].append(f"{a['title']}: {sub}")
+    except Exception:
+        pass
+    return out
 
 
 def download_photo(photo):
@@ -1089,9 +1145,12 @@ class H(BaseHTTPRequestHandler):
         try:
             if path == "/api/guides/draft":                       # name + photos from an Airbnb link
                 _, url = parse_listing_url(str(body.get("url", "")))
-                title, photos = fetch_listing(url)
+                try:                                                # Portuguese page first (so rules and amenities come in Portuguese)
+                    title, photos, details = fetch_listing_full(url.replace("://www.airbnb.com/", "://pt.airbnb.com/"))
+                except UserError:
+                    title, photos, details = fetch_listing_full(url)
                 urls = [p["url"] for p in photos][:20]
-                return self.send(200, {"title": title, "photos": urls, "listing_url": url})
+                return self.send(200, {"title": title, "photos": urls, "listing_url": url, "details": details})
             if path == "/api/guides":
                 data = guides.clean(body.get("data"))
                 translated = with_translations(data)

@@ -18,7 +18,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22
 .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:3px solid transparent;opacity:.45;display:block}.photos input{position:absolute;opacity:0}.photos input:checked+img{opacity:1;border-color:var(--accent)}
 .tip{display:grid;grid-template-columns:120px 1fr;gap:8px;margin:10px 0;padding-top:10px;border-top:1px dashed var(--line)}.tip .full{grid-column:1/-1}.tip button{padding:6px 12px}
 @media(max-width:560px){.tip{grid-template-columns:1fr}}
-.err{color:#b3261e;font-weight:600;margin:10px 0}.warn{background:#FFF0C7;border-radius:12px;padding:10px 14px;font-size:15px;margin-top:10px}
+.ok{color:var(--green);font-weight:600}.err{color:#b3261e;font-weight:600;margin:10px 0}.warn{background:#FFF0C7;border-radius:12px;padding:10px 14px;font-size:15px;margin-top:10px}
 .done{background:#fff;border:3px solid var(--green);border-radius:22px;padding:20px;text-align:center}.done img{width:200px;height:200px}
 .link{background:#FDEBD3;border-radius:12px;padding:10px;word-break:break-all;font-size:15px;margin:8px 0}
 .sticky{position:sticky;bottom:0;background:linear-gradient(0deg,var(--bg) 70%,transparent);padding:14px 0 6px}
@@ -30,9 +30,9 @@ button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22
 <div id="done" hidden></div>
 <form id="f" novalidate>
 <fieldset><legend>1. Seu anúncio (opcional)</legend>
-<label for="url">Link do Airbnb <small>– buscamos o nome e as fotos para você</small></label>
+<label for="url">Link do Airbnb <small>– puxamos fotos, descrição, regras e comodidades para você</small></label>
 <input id="url" type="url" placeholder="airbnb.com.br/rooms/123456789" autocomplete="off">
-<p><button type="button" class="alt" id="fetch">Buscar nome e fotos</button> <span id="fmsg" class="err" hidden></span></p>
+<p><button type="button" class="alt" id="fetch">Buscar do Airbnb</button> <span id="fmsg" class="err" hidden></span></p>
 <div id="photos" class="photos"></div>
 <p id="phint" hidden><small>Toque nas fotos para escolher as que aparecem no guia. Use só fotos suas.</small></p>
 </fieldset>
@@ -70,7 +70,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22
 </form></div>
 <script>
 const $=s=>document.querySelector(s); const ENABLED='__ENABLED__';
-let slug=null, token=null, photos=[], picked=new Set(), listing='';
+let slug=null, token=null, photos=[], picked=new Set(), listing='', geo='';
 if(!ENABLED) $('#off').hidden=false;
 const F=['title','welcome','host_name','host_phone','checkin_time','checkin_text','door_code','checkout_time','checkout_text','wifi_name','wifi_pass','rules','house','contacts','area','getting_there'];
 const CATS=[['eat','Onde comer'],['see','O que visitar'],['shop','Compras'],['other','Outra dica']];
@@ -80,12 +80,17 @@ function addTip(t){t=t||{cat:'eat',name:'',note:''};const d=document.createEleme
 $('#addtip').onclick=()=>addTip();
 function drawPhotos(){const box=$('#photos');box.textContent='';photos.forEach(u=>{const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.checked=picked.has(u);c.onchange=()=>c.checked?picked.add(u):picked.delete(u);const i=document.createElement('img');i.loading='lazy';i.alt='';i.src=u+'?im_w=240';l.append(c,i);box.append(l);});$('#phint').hidden=!photos.length;}
 async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||'Algo deu errado.');return j;}
-$('#fetch').onclick=async()=>{const b=$('#fetch'),m=$('#fmsg');m.hidden=true;b.disabled=true;b.textContent='Buscando…';
- try{const j=await api('/api/guides/draft',{url:$('#url').value});listing=j.listing_url;if(!$('#title').value)$('#title').value=j.title||'';photos=j.photos;picked=new Set(photos.slice(0,12));drawPhotos();}
- catch(e){m.textContent=e.message;m.hidden=false;} b.disabled=false;b.textContent='Buscar nome e fotos';};
-function collect(){const d={listing_url:listing,photos:photos.filter(u=>picked.has(u))};F.forEach(k=>d[k]=$('#'+k).value);
+$('#url').addEventListener('paste',()=>setTimeout(()=>{if(/airbnb\./i.test($('#url').value))$('#fetch').click();},50));
+$('#fetch').onclick=async()=>{const b=$('#fetch'),m=$('#fmsg');m.hidden=true;m.className='err';b.disabled=true;b.textContent='Buscando…';
+ try{const j=await api('/api/guides/draft',{url:$('#url').value});listing=j.listing_url;if(!$('#title').value)$('#title').value=j.title||'';photos=j.photos;picked=new Set(photos.slice(0,12));drawPhotos();
+  const d=j.details||{},got=[];geo=d.geo||geo;
+  const put=(id,v,label)=>{const el=$('#'+id),val=Array.isArray(v)?v.join('\n'):(v||'');if(val&&!el.value.trim()){el.value=val;got.push(label);}};
+  put('welcome',d.welcome,'descrição');put('rules',d.rules,'regras da casa');put('house',d.house,'comodidades');put('checkin_text',d.checkin_text,'como entrar');put('area',d.area,'cidade');
+  m.className='ok';m.textContent=got.length?'Puxei do Airbnb: nome, fotos'+', '+got.join(', ')+'. Confira e complete o resto (Wi-Fi, horários, código).':'Puxei o nome e as fotos.';m.hidden=false;}
+ catch(e){m.className='err';m.textContent=e.message;m.hidden=false;} b.disabled=false;b.textContent='Buscar do Airbnb';};
+function collect(){const d={listing_url:listing,geo,photos:photos.filter(u=>picked.has(u))};F.forEach(k=>d[k]=$('#'+k).value);
  d.places=[...document.querySelectorAll('.tip')].map(t=>({cat:t.querySelector('select').value,name:t.querySelector('input').value,note:t.querySelector('textarea').value})).filter(p=>p.name.trim());return d;}
-function fill(d){F.forEach(k=>{$('#'+k).value=Array.isArray(d[k])?d[k].join('\n'):(d[k]||'');});listing=d.listing_url||'';photos=d.photos||[];picked=new Set(photos);drawPhotos();$('#tips').textContent='';(d.places||[]).forEach(addTip);}
+function fill(d){F.forEach(k=>{$('#'+k).value=Array.isArray(d[k])?d[k].join('\n'):(d[k]||'');});listing=d.listing_url||'';geo=d.geo||'';photos=d.photos||[];picked=new Set(photos);drawPhotos();$('#tips').textContent='';(d.places||[]).forEach(addTip);}
 function showDone(tr){const base=location.origin,g=`${base}/guia/${slug}`,e=`${base}/criar-guia#${slug}.${token}`;const D=$('#done');D.hidden=false;
  D.innerHTML=`<h2 style="margin:0 0 6px;color:var(--green)">Seu guia está no ar 🎉</h2><p>Mande este link ou imprima o QR code e deixe no apartamento.</p><p class="lead" style="margin:0 0 8px">${tr?'🌐 O guia também abre em <b>inglês</b> e <b>espanhol</b> (botões PT · EN · ES no topo). O idioma segue o do celular do hóspede.':'⚠️ Não consegui traduzir agora, então o guia está só em português. Salve de novo mais tarde para tentar outra vez.'}</p><img alt="QR code do guia" src="/guia/${slug}/qr.svg"><div class="link"><a href="${g}" target="_blank" rel="noopener">${g}</a></div><p><a href="${g}" target="_blank" rel="noopener"><button type="button">Ver o guia</button></a> <button type="button" class="ghost" id="cp1">Copiar link</button></p><div class="warn"><b>Guarde o seu link de edição.</b> É a única forma de mudar este guia depois. Não o envie aos hóspedes.</div><div class="link">${e}</div><p><button type="button" class="ghost" id="cp2">Copiar link de edição</button></p>`;
  $('#cp1').onclick=()=>navigator.clipboard.writeText(g);$('#cp2').onclick=()=>navigator.clipboard.writeText(e);D.scrollIntoView({behavior:'smooth'});}

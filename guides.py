@@ -60,7 +60,7 @@ def clean_tr(t):
     t = t if isinstance(t, dict) else {}
     out = {"title": _s(t.get("title"), 120), "welcome": _s(t.get("welcome"), 800)}
     for k in LIST_KEYS:
-        out[k] = _lines(t.get(k), 40, 300)
+        out[k] = _lines(t.get(k), 40, 520)
     out["notes"] = [_s(x, 320) for x in (t.get("notes") or [])[:30]] if isinstance(t.get("notes"), list) else []
     return out
 
@@ -148,9 +148,10 @@ def clean(d):
         "checkin_time": _s(d.get("checkin_time"), 30), "checkin_text": _lines(d.get("checkin_text"), 15),
         "door_code": _s(d.get("door_code"), 40),
         "checkout_time": _s(d.get("checkout_time"), 30), "checkout_text": _lines(d.get("checkout_text"), 15),
-        "rules": _lines(d.get("rules"), 25), "house": _lines(d.get("house"), 40),
+        "rules": _lines(d.get("rules"), 25), "house": _lines(d.get("house"), 40, 500),
         "contacts": _lines(d.get("contacts"), 12),
         "area": _s(d.get("area"), 120), "places": places,
+        "geo": (lambda v: v if re.match(r"^-?\d{1,3}\.\d+,-?\d{1,3}\.\d+$", v) else "")(_s(d.get("geo"), 30)),
         "getting_there": _lines(d.get("getting_there"), 12),
         "i18n": clean_i18n(d.get("i18n")), "i18n_src": _s(d.get("i18n_src"), 64),
     }
@@ -225,9 +226,9 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
             q = f'{p["name"]} {area}'.strip()
             reg.append(f'<div class="place"><b>{E(p["name"])}</b>' + (f'<p>{E(p["note"])}</p>' if p["note"] else "") +
                        f'<a href="{E(maps_url(q))}" target="_blank" rel="noopener">{T["map"]} ↗</a></div>')
-    if area:
+    if area or d.get("geo"):
         reg.append(f'<h3>{T["near"]}</h3><div class="chips">' + "".join(
-            f'<a href="{E(maps_url(q + " " + T["near_of"] + " " + area))}" target="_blank" rel="noopener">{lab}</a>'
+            f'<a href="{E(maps_url(q + " " + T["near_of"] + " " + (d.get("geo") or area)))}" target="_blank" rel="noopener">{lab}</a>'
             for lab, q in ((f"🍽️ {T['rest']}", T["q_rest"]), (f"☕ {T['cafes']}", T["q_cafes"]), (f"🛒 {T['markets']}", T["q_markets"]),
                            (f"💊 {T['pharm']}", T["q_pharm"]), (f"🌳 {T['parks']}", T["q_parks"]), (f"🏥 {T['hosp']}", T["q_hosp"]))) + "</div>")
     if reg:

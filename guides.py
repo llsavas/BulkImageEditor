@@ -85,21 +85,21 @@ def localized(d, lang):
 
 
 UI = {
-    "pt": dict(hello="Bem-vindo", enjoy="Aproveite sua estadia", search="Buscar no guia", home="Início", noresult="Nada encontrado.", rate="Avaliação", guide="Guia do hóspede", welcome="Boas-vindas", host="Seu anfitrião", checkin="Check-in e check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Até",
+    "pt": dict(find="Neste guia você encontra:", doubts="Qualquer dúvida, é só me mandar uma mensagem.", hello="Bem-vindo", enjoy="Aproveite sua estadia", search="Buscar no guia", home="Início", noresult="Nada encontrado.", rate="Avaliação", guide="Guia do hóspede", welcome="Boas-vindas", host="Seu anfitrião", checkin="Check-in e check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Até",
                door="Código da porta", wifi="Wi-Fi", net="Rede", pw="Senha", copy="Copiar", copied="Copiado ✓", sel="Selecione e copie", rules="Regras da casa", house="A casa", photos="Fotos",
                region="A região", eat="Onde comer", see="O que visitar", shop="Compras", other="Outras dicas", map="Ver no mapa", near="Perto daqui", rest="Restaurantes", cafes="Cafés",
                markets="Mercados", pharm="Farmácias", parks="Parques", hosp="Hospitais", q_rest="restaurantes", q_cafes="cafés", q_markets="supermercados", q_pharm="farmácias", q_parks="parques", q_hosp="hospitais",
                near_of="perto de", getting="Como chegar", contacts="Contatos", talk="Falar com", the_host="o anfitrião", emerg="Emergências", police="Polícia", fire="Bombeiros",
                review="Avaliar sua estadia no Airbnb", save="Guardar este guia", save_t="Abra o menu do navegador e escolha <b>Adicionar à tela inicial</b>. No iPhone: botão de compartilhar, depois <b>Adicionar à Tela de Início</b>.",
                made="Guia feito com", short=dict(checkin="Check-in", casa="A casa", regiao="Região", chegar="Chegar", app="Guardar")),
-    "en": dict(hello="Welcome", enjoy="Enjoy your stay", search="Search the guide", home="Home", noresult="Nothing found.", rate="Review", guide="Guest guide", welcome="Welcome", host="Your host", checkin="Check-in & check-out", ci="Check-in", ci_from="from", co="Check-out", co_until="By",
+    "en": dict(find="In this guide you will find:", doubts="Any questions, just send me a message.", hello="Welcome", enjoy="Enjoy your stay", search="Search the guide", home="Home", noresult="Nothing found.", rate="Review", guide="Guest guide", welcome="Welcome", host="Your host", checkin="Check-in & check-out", ci="Check-in", ci_from="from", co="Check-out", co_until="By",
                door="Door code", wifi="Wi-Fi", net="Network", pw="Password", copy="Copy", copied="Copied ✓", sel="Select and copy", rules="House rules", house="The home", photos="Photos",
                region="The area", eat="Where to eat", see="What to see", shop="Shopping", other="More tips", map="View on map", near="Nearby", rest="Restaurants", cafes="Cafés",
                markets="Groceries", pharm="Pharmacies", parks="Parks", hosp="Hospitals", q_rest="restaurants", q_cafes="cafes", q_markets="supermarkets", q_pharm="pharmacies", q_parks="parks", q_hosp="hospitals",
                near_of="near", getting="Getting here", contacts="Contacts", talk="Message", the_host="your host", emerg="Emergencies", police="Police", fire="Fire dept.",
                review="Review your stay on Airbnb", save="Save this guide", save_t="Open your browser menu and choose <b>Add to Home Screen</b>. On iPhone: tap Share, then <b>Add to Home Screen</b>.",
                made="Guide made with", short=dict(checkin="Check-in", casa="Home", regiao="Area", chegar="Getting here", app="Save")),
-    "es": dict(hello="Bienvenido", enjoy="Disfruta tu estancia", search="Buscar en la guía", home="Inicio", noresult="No se encontró nada.", rate="Valoración", guide="Guía del huésped", welcome="Bienvenida", host="Tu anfitrión", checkin="Check-in y check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Hasta",
+    "es": dict(find="En esta guía encontrarás:", doubts="Cualquier duda, escríbeme un mensaje.", hello="Bienvenido", enjoy="Disfruta tu estancia", search="Buscar en la guía", home="Inicio", noresult="No se encontró nada.", rate="Valoración", guide="Guía del huésped", welcome="Bienvenida", host="Tu anfitrión", checkin="Check-in y check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Hasta",
                door="Código de la puerta", wifi="Wi-Fi", net="Red", pw="Contraseña", copy="Copiar", copied="Copiado ✓", sel="Selecciona y copia", rules="Normas de la casa", house="La casa", photos="Fotos",
                region="La zona", eat="Dónde comer", see="Qué visitar", shop="Compras", other="Más consejos", map="Ver en el mapa", near="Cerca de aquí", rest="Restaurantes", cafes="Cafés",
                markets="Supermercados", pharm="Farmacias", parks="Parques", hosp="Hospitales", q_rest="restaurantes", q_cafes="cafés", q_markets="supermercados", q_pharm="farmacias", q_parks="parques", q_hosp="hospitales",
@@ -192,14 +192,6 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
     T = UI[lang]
     ul = lambda items: "<ul>" + "".join(f"<li>{E(x)}</li>" for x in items) + "</ul>"
     secs = []   # (id, icon, title, html)
-    parts = []
-    if d["welcome"]:
-        parts.append(f'<p>{E(d["welcome"])}</p>')
-    if d["host_name"]:
-        ph = f'<img class="hostph" src="{E(d["host_photo"])}?im_w=240" alt="">' if d["host_photo"] else ""
-        parts.append(f'<div class="hostrow">{ph}<p class="muted">{T["host"]}: <b>{E(d["host_name"])}</b></p></div>')
-    if parts:
-        secs.append(("boas-vindas", "👋", T["welcome"], "".join(parts)))
     ci = []
     if d["checkin_time"]:
         ci.append(f'<p><b>{T["ci"]}:</b> {T["ci_from"]} {E(d["checkin_time"])}</p>')
@@ -262,6 +254,18 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
         secs.append(("contatos", "📞", T["contacts"], "".join(ct)))
     if d["listing_url"]:
         secs.append(("avaliacao", "⭐", T["rate"], f'<p><a class="btn alt" href="{E(d["listing_url"])}" target="_blank" rel="noopener">⭐ {T["review"]}</a></p>'))
+    wl = [f'<p>{E(x)}</p>' for x in d["welcome"].split("\n") if x.strip()]
+    if d["host_name"] and d["host_photo"]:
+        wl.insert(0, f'<div class="hostrow"><img class="hostph" src="{E(d["host_photo"])}?im_w=240" alt=""></div>')
+    items = [(i, ic, t) for i, ic, t, _ in secs if i not in ("avaliacao",)]
+    if items:
+        wl.append(f'<p>{T["find"]}</p><ul class="nobul">' + "".join(f'<li>{ic} {E(t)}</li>' for _, ic, t in items) + "</ul>")
+    sign = E(d["host_name"]) if d["host_name"] else ""
+    if wl or sign:
+        wl.append(f'<p>{T["doubts"]}</p>' + (f'<p><b>{sign}</b></p>' if sign else ""))
+        if d["host_phone"]:
+            wl.append(f'<a class="btn" href="https://wa.me/{E(d["host_phone"])}" target="_blank" rel="noopener">💬 {T["talk"]} {E(d["host_name"] or T["the_host"])}</a>')
+        secs.append(("boas-vindas", "👋", T["welcome"], "".join(wl)))
     order = ["boas-vindas", "checkin", "wifi", "regras", "contatos", "casa", "fotos", "regiao", "eat", "see", "shop", "chegar", "avaliacao"]
     secs.sort(key=lambda s: order.index(s[0]) if s[0] in order else 99)
     tint = ["#FDEBD3", "#DDF1E6", "#FFE0EC", "#DDEFF1"]
@@ -289,7 +293,7 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
 .bar{{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:12px 0}}.bar button{{font:inherit;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer;color:var(--green)}}
 section{{background:#fff;border:2px solid var(--line);border-radius:22px;padding:18px 20px;margin:0 0 16px}}
 .js section{{display:none}}.js section.on{{display:block}}.js #view{{display:none}}.js .viewing #view{{display:block}}.js .viewing #hb,.js .viewing #hb2{{display:none}}.js .viewing:not(.searching) .search{{display:none}}
-h2{{margin:0 0 10px;font-size:22px;color:var(--green)}}h3{{margin:16px 0 6px;font-size:17px}}ul{{margin:6px 0;padding-left:20px}}li{{margin:4px 0}}p{{margin:8px 0}}.muted{{color:#5A6B60}}
+ul.nobul{{list-style:none;padding-left:4px}}h2{{margin:0 0 10px;font-size:22px;color:var(--green)}}h3{{margin:16px 0 6px;font-size:17px}}ul{{margin:6px 0;padding-left:20px}}li{{margin:4px 0}}p{{margin:8px 0}}.muted{{color:#5A6B60}}
 .code{{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FDEBD3;border-radius:14px;padding:10px 14px;margin:8px 0}}.code span{{font-size:14px;color:#5A6B60;min-width:110px}}.code b{{font-size:20px;letter-spacing:.04em;word-break:break-all}}
 .copy,.btn{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:9px 16px;background:var(--accent);color:#fff;text-decoration:none;display:inline-block;cursor:pointer}}.btn.alt{{background:var(--green)}}.btn{{margin:6px 0}}
 .gal{{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}}.gal img{{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block}}

@@ -109,7 +109,7 @@ def fetch_listing_full(url):
 def listing_details(page):
     """What the Airbnb page itself says: description, house rules, amenities, check-in hints, city and coordinates.
     Never invents anything: a field that is not on the page stays empty."""
-    out = {"welcome": "", "rules": [], "house": [], "checkin_text": [], "area": "", "geo": "", "host_id": "", "guide_id": ""}
+    out = {"welcome": "", "facts": [], "about": "", "building": [], "rules": [], "house": [], "checkin_text": [], "area": "", "geo": "", "host_id": "", "guide_id": ""}
     m = re.search(r'"hostId":"(\d{3,20})"', page)
     out["host_id"] = m.group(1) if m else ""
     m = re.search(r'/guidebooks/(\d{3,20})', page)
@@ -141,6 +141,12 @@ def listing_details(page):
     except Exception:
         pass
     try:
+        m = re.search(r'"overview":\{"__typename":"StaysPdpOverview","title":"[^"]*","items":(\[[^\]]*\])', page)
+        out["facts"] = json.loads(m.group(1)) if m else []
+    except Exception:
+        out["facts"] = []
+    out["about"] = out["welcome"]
+    try:
         seen = set()
         for m in re.finditer(r'\{"__typename":"AmenityItemsGroup"', page):
             g = obj_at(m.start())
@@ -151,6 +157,11 @@ def listing_details(page):
             if not have or not g.get("title") or "incluso" in g["title"].lower() or "not included" in g["title"].lower():
                 continue
             names = [re.sub(r"^Other\s+|\s+Other$", "", a["title"]).strip() for a in have][:14]
+            for a in have:
+                tl = a["title"].lower()
+                for key, word in (("piscina", "piscina"), ("academia", "academia"), ("estacionamento", "garagem"), ("garagem", "garagem"), ("elevador", "elevador")):
+                    if key in tl and word not in out["building"]:
+                        out["building"].append(word)
             out["house"].append(f"{g.get('title')}: " + ", ".join(names))
             for a in have:
                 sub = ((a.get("subtitle") or {}).get("text") or "").strip()
@@ -209,6 +220,31 @@ def listing_extras(det):
             except Exception as e:
                 print("extras failed:", type(e).__name__)
     return out
+
+
+def build_welcome(d):
+    """A friendly welcome text made only from facts found on the listing page (no invention)."""
+    host = d.get("host_name") or ""
+    p1 = "Olá, seja bem-vindo ao nosso apartamento!" + (f" Eu sou o {host}, seu anfitrião." if host else "")
+    bits = []
+    place = d.get("area") or ""
+    facts = [f for f in d.get("facts") or [] if isinstance(f, str)]
+    cap = next((f for f in facts if "hóspede" in f), "")
+    rest = [f for f in facts if f != cap and "banheiro" not in f]
+    s = "O apartamento"
+    if place:
+        s += f" fica em {place}"
+    if cap:
+        m = re.match(r"(\d+)", cap)
+        s += (", " if place else " ") + (f"recebe até {m.group(1)} hóspedes" if m else f"tem espaço para {cap}")
+    if rest:
+        s += (" e" if (place or cap) else "") + " tem " + ", ".join(rest[:-1]) + (" e " if len(rest) > 1 else "") + rest[-1]
+    if d.get("building"):
+        b = d["building"]
+        s += (", " if len(s) > 14 else " ") + "em um prédio com " + ", ".join(b[:-1]) + (" e " if len(b) > 1 else "") + b[-1]
+    if len(s) > 14:
+        bits.append(s + ".")
+    return "\n".join([p1] + bits)
 
 
 def download_photo(photo):
@@ -1205,6 +1241,8 @@ class H(BaseHTTPRequestHandler):
                     title, photos, details = fetch_listing_full(url)
                 urls = [p["url"] for p in photos][:20]
                 details.update(listing_extras(details))
+                details["house"] = ([f"Sobre o apartamento: {details['about'][:440]}"] if details.get("about") else []) + details["house"]
+                details["welcome"] = build_welcome(details)
                 return self.send(200, {"title": title, "photos": urls, "listing_url": url, "details": details})
             if path == "/api/guides":
                 data = guides.clean(body.get("data"))

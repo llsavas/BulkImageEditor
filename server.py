@@ -734,6 +734,73 @@ def run_job(job, url, opts):
         job["finished"] = time.time()
 
 
+UPLOAD_MAX = 10
+UPLOAD_MAX_BYTES = 12 * 1024 * 1024
+UPLOAD_AI_PER_IP_DAY = int(os.environ.get("UPLOAD_AI_PER_IP_DAY", "10"))   # AI-improved uploaded photos per IP per day
+UPLOAD_HITS = {}
+
+
+def run_upload_job(job, opts):
+    """Photos uploaded by the user: every one of them is improved (up to UPLOAD_MAX)."""
+    d = job["dir"]
+    try:
+        paths = job["raws"]
+        job["stage"] = "Editando as fotos"
+        items = []
+        for i, pth in enumerate(paths):
+            with open(pth, "rb") as f:
+                raw = f.read()
+            before, after, warn, native, tilt, sky = process_one(raw, opts)
+            raw = None
+            data = jpeg_bytes(after, 88)
+            files = {"after": data, "thumb": jpeg_bytes(after, 80, 480), "before": jpeg_bytes(before, 92),
+                     "bview": jpeg_bytes(before, 82, 1400), "aview": jpeg_bytes(after, 84, 1400)}
+            for kind, blob in files.items():
+                with open(os.path.join(d, f"{i}_{kind}.jpg"), "wb") as f:
+                    f.write(blob)
+            items.append({"id": i, "dims": list(after.size), "size": len(data), "warn": warn, "tilt": None, "sky": False, "best": False})
+            job["done"] = i + 1
+        job["opts_label"] = opts["label"]
+        job["dupes"], job["skipped"] = 0, 0
+        job["total"] = len(items)
+        job["free_id"] = 0
+        job["items"] = items
+        job["ai_done"] = 0
+        job["ai_errors"] = {}
+        if AI_ENABLED and items:
+            job["stage"] = "Arrumando a primeira foto com IA"
+            now = time.time()
+            with JOBS_LOCK:
+                hits = [t for t in UPLOAD_HITS.get(job["ip"], []) if now - t < 86400]
+                room = max(0, UPLOAD_AI_PER_IP_DAY - len(hits))
+                todo = [it["id"] for it in items][:room]
+                UPLOAD_HITS[job["ip"]] = hits + [now] * len(todo)
+                job["tidy_tries"] += len(todo)
+            for it in items[room:]:
+                job["ai_errors"][it["id"]] = "Limite diário de fotos melhoradas atingido. Volte amanhã."
+
+            def one(i):
+                try:
+                    do_tidy(job, i)
+                except UserError as e:
+                    job["ai_errors"][i] = str(e)
+                except Exception as e:
+                    print("upload tidy failed:", type(e).__name__)
+                    job["ai_errors"][i] = "Algo deu errado ao melhorar esta foto. Tente de novo."
+                if i in job["ai_errors"]:
+                    job["tidy_tries"] = max(0, job["tidy_tries"] - 1)
+                job["ai_done"] += 1
+            with ThreadPoolExecutor(3) as ex:
+                list(ex.map(one, todo))
+        job["state"] = "done"
+    except UserError as e:
+        job["state"], job["error"] = "error", str(e)
+    except Exception as e:
+        print("upload job failed:", repr(e)); job["state"], job["error"] = "error", "Algo deu errado na edição. Tente de novo."
+    finally:
+        job["finished"] = time.time()
+
+
 def build_zip(job, order, ai=()):
     ids = [i["id"] for i in job["items"]]
     chosen = [i for i in order if i in ids] if order else ids
@@ -831,7 +898,7 @@ class H(BaseHTTPRequestHandler):
         if not job:
             return self.send(404, {"error": "Esse trabalho expirou. Cole o link de novo."})
         if m.group(2) is None and m.group(3) is None:
-            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error")}
+            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error", "ai_errors", "ai_done", "kind")}
             return self.send(200, out)
         if job["state"] != "done" and m.group(2) == "zip":
             return self.send(409, {"error": "Ainda não está pronto"})
@@ -878,6 +945,9 @@ class H(BaseHTTPRequestHandler):
         m = re.match(r"^/api/jobs/([0-9a-f]{16})/(unlock|tidy)$", path)
         if m:
             return self.post_job_action(m.group(1), m.group(2))
+        mu = re.match(r"^/api/uploads(?:/([0-9a-f]{16})/(photo|start))?$", path)
+        if mu:
+            return self.post_upload(mu.group(1), mu.group(2))
         if path != "/api/jobs":
             return self.send(404, {"error": "Not found"})
         try:
@@ -913,6 +983,68 @@ class H(BaseHTTPRequestHandler):
                 run_job(job, url, opts)
         threading.Thread(target=go, daemon=True).start()
         return self.send(202, {"id": jid})
+
+    def post_upload(self, jid, action):
+        ip, now = self.ip(), time.time()
+        if jid is None:                                              # create an upload job
+            body = self.read_body()
+            if not isinstance(body, dict) or not body.get("consent"):
+                return self.send(400, {"error": "Confirme que as fotos são suas ou que você tem permissão para editá-las."})
+            with JOBS_LOCK:
+                hits = [t for t in HITS.get(ip, []) if now - t < 600]
+                if len(hits) >= JOBS_PER_IP:
+                    return self.send(429, {"error": "Muitos envios em pouco tempo. Espere alguns minutos e tente de novo."})
+                HITS[ip] = hits + [now]
+                if len(JOBS) > 200:
+                    return self.send(503, {"error": "Estou ocupado agora. Tente de novo em um minuto."})
+                nid = secrets.token_hex(8)
+                JOBS[nid] = {"state": "uploading", "kind": "upload", "stage": "Recebendo as fotos", "title": "Suas fotos", "total": 0, "done": 0,
+                             "items": [], "url": "fotos enviadas", "created": now, "dir": tempfile.mkdtemp(prefix="polish-"),
+                             "unlocked": True, "tidy": [], "tidy_tries": 0, "free_id": None, "ai_error": None, "ip": ip, "raws": []}
+            return self.send(202, {"id": nid})
+        job = JOBS.get(jid)
+        if not job or job.get("kind") != "upload" or job["ip"] != ip or job["state"] != "uploading":
+            return self.send(404, {"error": "Esse envio expirou. Escolha as fotos de novo."})
+        if action == "photo":
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                n = 0
+            if n <= 0 or n > UPLOAD_MAX_BYTES:
+                self.close_connection = True
+                return self.send(413, {"error": "Foto grande demais (máx. 12 MB)."})
+            data = self.rfile.read(n)
+            with JOBS_LOCK:
+                if len(job["raws"]) >= UPLOAD_MAX:
+                    return self.send(400, {"error": f"Máximo de {UPLOAD_MAX} fotos."})
+                k = len(job["raws"])
+                job["raws"].append(None)
+            try:
+                im = Image.open(io.BytesIO(data))
+                if im.width * im.height > 60_000_000 or min(im.size) < 200:
+                    raise ValueError
+                im.verify()
+            except Exception:
+                job["raws"][k] = ""
+                return self.send(400, {"error": "Não consegui ler uma das fotos. Use JPG, PNG ou WebP."})
+            pth = os.path.join(job["dir"], f"{k}_raw.bin")
+            with open(pth, "wb") as f:
+                f.write(data)
+            job["raws"][k] = pth
+            return self.send(200, {"ok": True, "n": k + 1})
+        # start
+        raws = [p for p in job["raws"] if p]
+        if not raws:
+            return self.send(400, {"error": "Escolha pelo menos uma foto."})
+        job["raws"] = raws
+        job["state"], job["total"] = "working", len(raws)
+        opts = make_opts({})
+
+        def go():
+            with SLOTS:
+                run_upload_job(job, opts)
+        threading.Thread(target=go, daemon=True).start()
+        return self.send(202, {"ok": True})
 
     def post_job_action(self, jid, action):
         job = JOBS.get(jid)

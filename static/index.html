@@ -164,6 +164,11 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 .hero-copy input[type=url]{width:100%;border:2px solid var(--green);border-radius:16px;padding:16px 18px;font-size:17px;background:#fff;transition:box-shadow .15s}
 .hero-copy input[type=url]:focus{outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,white)}
 .primary.big{width:100%;margin-top:16px;padding:18px 26px;font-size:19px}
+.or{display:flex;align-items:center;gap:12px;margin:14px 0 10px;color:var(--muted);font-size:14px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.upbtn{width:100%;padding:14px 18px;border-radius:16px;border:2px dashed var(--green);background:transparent;color:var(--green);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.upbtn:hover{background:rgba(14,90,67,.07)}
+.upbtn:disabled{opacity:.5;cursor:default}
 .perks{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:9px;font-size:15.5px}
 .perks li{display:flex;gap:10px;align-items:center}
 .perks span{width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px var(--yellow);flex:none}
@@ -296,6 +301,9 @@ details.opts[open] summary::after{transform:rotate(180deg)}
             <div class="err" id="err" role="alert" hidden></div>
             <button class="primary big" id="go" type="submit">Melhorar minha capa <span aria-hidden="true">→</span></button>
           </form>
+          <div class="or"><span>ou</span></div>
+          <button class="upbtn" id="upbtn" type="button">📷 Enviar até 10 fotos do meu computador ou celular</button>
+          <input type="file" id="upfile" accept="image/jpeg,image/png,image/webp" multiple hidden>
           <ul class="perks">
             <li><span>⏱️</span>Pronta em cerca de 1 minuto, sem cadastro</li>
             <li><span>🌿</span>Fiel ao real: nada de móveis trocados ou inventados</li>
@@ -386,7 +394,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         </div>
         <div class="vinfo num" id="vinfo"></div>
       </div>
-      <p class="hint">Por enquanto só a primeira foto é liberada e arrumada. As outras ficam bloqueadas.</p>
+      <p class="hint" id="lockhint">Por enquanto só a primeira foto é liberada e arrumada. As outras ficam bloqueadas.</p>
       <div class="thumbs" id="thumbs"></div>
     </div>
   </section>
@@ -410,7 +418,7 @@ $('#form').onsubmit = async e => {
   if (!url) { setErr('Cole primeiro o link do seu anúncio no Airbnb.'); $('#url').focus(); return; }
   if (!$('#consent').checked) { setErr('Marque a caixa para confirmar que as fotos são suas ou que você tem permissão para editá-las.'); return; }
   busy = true; $('#go').disabled = true; jobId = null;
-  show('working'); resetWork();
+  wUpload = false; show('working'); resetWork();
   try {
     const r = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, consent: true }) });
@@ -420,6 +428,38 @@ $('#form').onsubmit = async e => {
   } catch (err) { fail(err.message); }
 };
 
+$('#upbtn').onclick = () => {
+  if (busy) return;
+  if (!$('#consent').checked) return setErr('Confirme que as fotos são suas ou que você tem permissão para editá-las.');
+  setErr(''); $('#upfile').click();
+};
+$('#upfile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length > 10) return setErr('Escolha no máximo 10 fotos por vez.'); if (f.length) startUpload(f); };
+async function shrink(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const s = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('x')), 'image/jpeg', 0.92));
+}
+async function startUpload(files) {
+    busy = true; $('#go').disabled = true; jobId = null;
+  wUpload = true; wTotal = files.length; show('working'); resetWork();
+  try {
+    let r = await fetch('/api/uploads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true }) });
+    let j = await r.json(); if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
+    const id = j.id;
+    for (const f of files) {
+      let blob; try { blob = await shrink(f); } catch (_) { throw new Error('Não consegui abrir "' + f.name + '". Use fotos JPG, PNG ou WebP.'); }
+      r = await fetch(`/api/uploads/${id}/photo`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+      j = await r.json(); if (!r.ok) throw new Error(j.error || 'Falha no envio.');
+      wRecv++; refreshNow(); $('#bar').style.width = Math.round(4 + 14 * wRecv / files.length) + '%';
+    }
+    r = await fetch(`/api/uploads/${id}/start`, { method: 'POST' });
+    j = await r.json(); if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
+    jobId = id; setStep(1); poll();
+  } catch (err) { fail(err.message); }
+}
+
 function fail(msg) {
   busy = false; $('#go').disabled = false; clearTimeout(timer);
   show('start'); setErr(msg);
@@ -427,23 +467,25 @@ function fail(msg) {
 
 // ---- waiting screen: a live checklist of what is really happening (and what the AI is being asked to do)
 const STEPS = [
-  () => 'Lendo o seu anúncio…',
-  () => wTotal ? `${wTotal} fotos encontradas` : 'Procurando as fotos…',
-  () => 'Baixando a sua foto de capa…',
+  () => wUpload ? `Recebendo as suas fotos…${wRecv ? ` (${wRecv} de ${wTotal})` : ''}` : 'Lendo o seu anúncio…',
+  () => wTotal ? `${wTotal} ${wUpload ? (wTotal === 1 ? 'foto recebida' : 'fotos recebidas') : 'fotos encontradas'}` : 'Procurando as fotos…',
+  () => wUpload ? 'Organizando as suas fotos…' : 'Baixando a sua foto de capa…',
   () => 'Preparando a sua foto…',
-  () => 'Clareando o ambiente e equilibrando a luz…',
+  () => wUpload ? `Melhorando a foto ${Math.min(wAi + 1, wTotal)} de ${wTotal}…` : 'Clareando o ambiente e equilibrando a luz…',
   () => 'Mantendo as cores fiéis ao seu espaço…',
   () => 'Arrumando a cama e os detalhes…',
   () => 'Mantendo o ambiente exatamente como ele é…',
   () => 'Finalizando o seu antes e depois…',
 ];
-let wIdx = -1, wTotal = 0, aiStart = 0, coverSet = false, stripSet = false;
+let wUpload = false, wRecv = 0, wAi = 0, wIdx = -1, wTotal = 0, aiStart = 0, coverSet = false, stripSet = false;
 function resetWork() {
-  wIdx = -1; wTotal = 0; aiStart = 0; coverSet = false; stripSet = false;
+  wIdx = -1; wTotal = wUpload ? wTotal : 0; wRecv = 0; wAi = 0; aiStart = 0; coverSet = false; stripSet = false;
   $('#wsteps').textContent = ''; $('#wcard').classList.remove('ready'); $('#wcover').hidden = true; $('#wcover').removeAttribute('src');
   $('#wbadge').hidden = true; $('#wstrip').textContent = ''; $('#wchip').hidden = true; $('#bar').style.width = '4%';
+  $('.wsub').textContent = wUpload ? 'Pode levar alguns minutos com várias fotos. Deixe esta aba aberta.' : 'Leva cerca de 1 minuto. Pode deixar esta aba aberta.';
   setStep(0);
 }
+function refreshNow() { const t = document.querySelector('#wsteps li.now span:last-child'); if (t) t.textContent = STEPS[wIdx](); }
 function setStep(i) {
   i = Math.min(i, STEPS.length - 1);
   if (i <= wIdx) return;
@@ -460,11 +502,15 @@ function setStep(i) {
 function updateWork(j) {
   if (j.title && $('#wchip').hidden) { $('#wchipText').textContent = j.title; $('#wchip').hidden = false; }
   if (j.total) wTotal = j.total;
+  if (wUpload && j.stage === 'Editando as fotos') setStep(3);
   if (j.stage === 'Baixando as fotos') setStep(wTotal ? 2 : 0);
   else if (j.stage === 'Editando as fotos') setStep(3);
   else if (j.stage === 'Arrumando a primeira foto com IA') {
     if (!aiStart) aiStart = Date.now();
-    setStep(4 + Math.min(4, Math.floor((Date.now() - aiStart) / 7000)));
+    if (wUpload) {
+      setStep(4); wAi = j.ai_done || 0; refreshNow();
+      $('#bar').style.width = Math.round(50 + 45 * wAi / Math.max(1, wTotal)) + '%';
+    } else setStep(4 + Math.min(4, Math.floor((Date.now() - aiStart) / 7000)));
   }
   if (j.items && j.items.length && j.free_id != null) {
     if (!coverSet) {
@@ -496,8 +542,9 @@ const kept = () => photos.filter(p => !removed.has(p.id) && avail(p));
 
 function finish(j) {
   busy = false; $('#go').disabled = false;
-  photos = j.items; removed = new Set(); sel = 0; dismissed = false; unlocked = !!j.unlocked; freeId = j.free_id; aiError = j.ai_error || null; aiBusy = false;
-  photos.forEach(p => { if (p.id === freeId && (j.tidy || []).includes(p.id)) { p.ai = 'ok'; p.aiv = Date.now(); } });
+  photos = j.items; removed = new Set(); sel = 0; dismissed = false; unlocked = !!j.unlocked; freeId = j.free_id; aiErrs = j.ai_errors || (j.ai_error && freeId != null ? { [freeId]: j.ai_error } : {}); aiBusy = false;
+  photos.forEach(p => { if (avail(p) && (j.tidy || []).includes(p.id)) { p.ai = 'ok'; p.aiv = Date.now(); } });
+  $('#lockhint').hidden = unlocked;
   const best = photos.find(p => p.best); suggestedId = best ? best.id : null;
   $('#rtitle').textContent = j.title;
   show('result');
@@ -562,31 +609,31 @@ function toggleRemove(i) { const id = photos[i].id; removed.has(id) ? removed.de
 
 
 // ---- AI tidy-up: the first photo is tidied automatically; the others stay locked (and unedited) for now
-let unlocked = false, freeId = null, aiError = null, aiBusy = false;
+let unlocked = false, freeId = null, aiErrs = {}, aiBusy = false;
 const avail = p => unlocked || p.id === freeId;
 const tview = id => `/api/jobs/${jobId}/img/${id}/tview`;
 function renderAI(p) {
   const bar = $('#aibar');
-  const isFree = p.id === freeId;
   const hasAI = p.ai === 'ok' || p.ai === 'off';
-  bar.hidden = !(isFree && (hasAI || aiError));
+  const err = aiErrs[p.id];
+  bar.hidden = !(avail(p) && (hasAI || err));
   if (bar.hidden) return;
-  $('#aiyes').hidden = p.ai !== 'off'; $('#aino').hidden = p.ai !== 'ok'; $('#airetry').hidden = !(aiError && !hasAI);
+  $('#aiyes').hidden = p.ai !== 'off'; $('#aino').hidden = p.ai !== 'ok'; $('#airetry').hidden = !(err && !hasAI);
   $('#airetry').disabled = aiBusy;
   $('#aitext').textContent = aiBusy ? 'Arrumando a foto… pode levar até 1 minuto.'
-    : aiError && !hasAI ? aiError
+    : err && !hasAI ? err
     : p.ai === 'ok' ? 'Arrumada: mais clara, cama esticada, sem bagunça. Confira se o quarto continua igual ao real (cama, móveis, objetos) antes de usar.'
     : 'Usando a foto original.';
 }
-$('#aiyes').onclick = () => { photos.find(p => p.id === freeId).ai = 'ok'; renderAll(); };
-$('#aino').onclick = () => { photos.find(p => p.id === freeId).ai = 'off'; renderAll(); };
+$('#aiyes').onclick = () => { photos[sel].ai = 'ok'; renderAll(); };
+$('#aino').onclick = () => { photos[sel].ai = 'off'; renderAll(); };
 $('#airetry').onclick = async () => {
-  if (aiBusy) return; aiBusy = true; renderAll();
+  if (aiBusy) return; aiBusy = true; const p = photos[sel]; renderAll();
   try {
-    const r = await fetch(`/api/jobs/${jobId}/tidy`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: freeId }) });
+    const r = await fetch(`/api/jobs/${jobId}/tidy`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
-    const p = photos.find(x => x.id === freeId); p.ai = 'ok'; p.aiv = Date.now(); aiError = null;
-  } catch (e) { aiError = e.message; }
+    p.ai = 'ok'; p.aiv = Date.now(); delete aiErrs[p.id];
+  } catch (e) { aiErrs[p.id] = e.message; }
   aiBusy = false; renderAll();
 };
 

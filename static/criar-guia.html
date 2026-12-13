@@ -86,7 +86,7 @@ $('#fetch').onclick=async()=>{const b=$('#fetch'),m=$('#fmsg');m.hidden=true;m.c
  try{const j=await api('/api/guides/draft',{url:$('#url').value});listing=j.listing_url;if(!$('#title').value)$('#title').value=j.title||'';photos=j.photos;picked=new Set(photos.slice(0,12));drawPhotos();
   const d=j.details||{},got=[];geo=d.geo||geo;
   const put=(id,v,label)=>{const el=$('#'+id),val=Array.isArray(v)?v.join('\n'):(v||'');if(val&&!el.value.trim()){el.value=val;got.push(label);}};
-  put('welcome',d.welcome,'descrição');put('rules',d.rules,'regras da casa');put('house',d.house,'comodidades');put('checkin_text',d.checkin_text,'como entrar');put('area',d.area,'cidade');put('host_name',d.host_name,'nome do anfitrião');if(d.host_photo){hostPhoto=d.host_photo;if(!got.includes('foto do anfitrião'))got.push('foto do anfitrião');}
+  put('welcome',d.welcome,'descrição');put('rules',d.rules,'regras da casa');put('house',d.house,'comodidades');put('checkin_text',d.checkin_text,'como entrar');put('area',d.area,d.neighborhood?'bairro (aproximado, pela localização do anúncio)':'cidade');put('host_name',d.host_name,'nome do anfitrião');if(d.host_photo){hostPhoto=d.host_photo;if(!got.includes('foto do anfitrião'))got.push('foto do anfitrião');}
   if(d.places&&d.places.length&&!document.querySelector('.tip input')?.value){$('#tips').textContent='';d.places.forEach(addTip);got.push(d.places.length+' dicas do seu guia no Airbnb');}
   m.className='ok';m.textContent=got.length?'Puxei do Airbnb: nome, fotos'+', '+got.join(', ')+'. Confira e complete o resto (Wi-Fi, horários, código).':'Puxei o nome e as fotos.';m.hidden=false;}
  catch(e){m.className='err';m.textContent=e.message;m.hidden=false;} b.disabled=false;b.textContent='Buscar do Airbnb';};

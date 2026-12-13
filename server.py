@@ -222,18 +222,38 @@ def listing_extras(det):
     return out
 
 
+def reverse_area(geo):
+    """Neighbourhood and city from the listing's (approximate) coordinates, using OpenStreetMap's free reverse geocoder."""
+    try:
+        lat, lon = geo.split(",")
+        req = urllib.request.Request(f"https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=pt-BR&lat={float(lat)}&lon={float(lon)}",
+                                     headers={"User-Agent": "ListingPolisher-guest-guide/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            a = json.loads(r.read()).get("address") or {}
+        nb = a.get("suburb") or a.get("neighbourhood") or a.get("city_district") or a.get("quarter") or ""
+        city = a.get("city") or a.get("town") or a.get("municipality") or a.get("village") or ""
+        return str(nb)[:80], str(city)[:80]
+    except Exception as e:
+        print("reverse geocode failed:", type(e).__name__)
+        return "", ""
+
+
 def build_welcome(d):
     """A friendly welcome text made only from facts found on the listing page (no invention)."""
     host = d.get("host_name") or ""
     p1 = "Olá, seja bem-vindo ao nosso apartamento!" + (f" Eu sou o {host}, seu anfitrião." if host else "")
     bits = []
     place = d.get("area") or ""
+    if d.get("neighborhood") and d.get("city"):
+        place = f"no bairro {d['neighborhood']}, em {d['city']}"
+    elif place:
+        place = f"em {place}"
     facts = [f for f in d.get("facts") or [] if isinstance(f, str)]
     cap = next((f for f in facts if "hóspede" in f), "")
     rest = [f for f in facts if f != cap and "banheiro" not in f]
     s = "O apartamento"
     if place:
-        s += f" fica em {place}"
+        s += f" fica {place}"
     if cap:
         m = re.match(r"(\d+)", cap)
         s += (", " if place else " ") + (f"recebe até {m.group(1)} hóspedes" if m else f"tem espaço para {cap}")
@@ -1241,6 +1261,9 @@ class H(BaseHTTPRequestHandler):
                     title, photos, details = fetch_listing_full(url)
                 urls = [p["url"] for p in photos][:20]
                 details.update(listing_extras(details))
+                details["neighborhood"], details["city"] = reverse_area(details.get("geo", "")) if details.get("geo") else ("", "")
+                if details["neighborhood"]:
+                    details["area"] = f"{details['neighborhood']}, {details['city'] or details['area']}"
                 details["house"] = ([f"Sobre o apartamento: {details['about'][:440]}"] if details.get("about") else []) + details["house"]
                 details["welcome"] = build_welcome(details)
                 return self.send(200, {"title": title, "photos": urls, "listing_url": url, "details": details})

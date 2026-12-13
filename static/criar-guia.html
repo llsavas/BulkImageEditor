@@ -25,7 +25,7 @@ button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 22
 </style></head><body><div class="wrap">
 <div class="top"><a href="/" style="text-decoration:none">← __BRAND_NAME__</a><span>🌴 Grátis</span></div>
 <h1>Guia digital do hóspede</h1>
-<p class="lead">Uma página bonita para cada apartamento, com Wi-Fi, check-in, regras e dicas do bairro. O hóspede abre pelo QR code, sem baixar nada.</p>
+<p class="lead">Uma página bonita para cada apartamento, com Wi-Fi, check-in, regras e dicas do bairro. Escreva em português: o guia é traduzido para inglês e espanhol automaticamente. O hóspede abre pelo QR code, sem baixar nada.</p>
 <div id="off" class="warn" hidden>Os guias ainda não estão ligados neste site.</div>
 <div id="done" hidden></div>
 <form id="f" novalidate>
@@ -86,13 +86,13 @@ $('#fetch').onclick=async()=>{const b=$('#fetch'),m=$('#fmsg');m.hidden=true;b.d
 function collect(){const d={listing_url:listing,photos:photos.filter(u=>picked.has(u))};F.forEach(k=>d[k]=$('#'+k).value);
  d.places=[...document.querySelectorAll('.tip')].map(t=>({cat:t.querySelector('select').value,name:t.querySelector('input').value,note:t.querySelector('textarea').value})).filter(p=>p.name.trim());return d;}
 function fill(d){F.forEach(k=>{$('#'+k).value=Array.isArray(d[k])?d[k].join('\n'):(d[k]||'');});listing=d.listing_url||'';photos=d.photos||[];picked=new Set(photos);drawPhotos();$('#tips').textContent='';(d.places||[]).forEach(addTip);}
-function showDone(){const base=location.origin,g=`${base}/guia/${slug}`,e=`${base}/criar-guia#${slug}.${token}`;const D=$('#done');D.hidden=false;
- D.innerHTML=`<h2 style="margin:0 0 6px;color:var(--green)">Seu guia está no ar 🎉</h2><p>Mande este link ou imprima o QR code e deixe no apartamento.</p><img alt="QR code do guia" src="/guia/${slug}/qr.svg"><div class="link"><a href="${g}" target="_blank" rel="noopener">${g}</a></div><p><a href="${g}" target="_blank" rel="noopener"><button type="button">Ver o guia</button></a> <button type="button" class="ghost" id="cp1">Copiar link</button></p><div class="warn"><b>Guarde o seu link de edição.</b> É a única forma de mudar este guia depois. Não o envie aos hóspedes.</div><div class="link">${e}</div><p><button type="button" class="ghost" id="cp2">Copiar link de edição</button></p>`;
+function showDone(tr){const base=location.origin,g=`${base}/guia/${slug}`,e=`${base}/criar-guia#${slug}.${token}`;const D=$('#done');D.hidden=false;
+ D.innerHTML=`<h2 style="margin:0 0 6px;color:var(--green)">Seu guia está no ar 🎉</h2><p>Mande este link ou imprima o QR code e deixe no apartamento.</p><p class="lead" style="margin:0 0 8px">${tr?'🌐 O guia também abre em <b>inglês</b> e <b>espanhol</b> (botões PT · EN · ES no topo). O idioma segue o do celular do hóspede.':'⚠️ Não consegui traduzir agora, então o guia está só em português. Salve de novo mais tarde para tentar outra vez.'}</p><img alt="QR code do guia" src="/guia/${slug}/qr.svg"><div class="link"><a href="${g}" target="_blank" rel="noopener">${g}</a></div><p><a href="${g}" target="_blank" rel="noopener"><button type="button">Ver o guia</button></a> <button type="button" class="ghost" id="cp1">Copiar link</button></p><div class="warn"><b>Guarde o seu link de edição.</b> É a única forma de mudar este guia depois. Não o envie aos hóspedes.</div><div class="link">${e}</div><p><button type="button" class="ghost" id="cp2">Copiar link de edição</button></p>`;
  $('#cp1').onclick=()=>navigator.clipboard.writeText(g);$('#cp2').onclick=()=>navigator.clipboard.writeText(e);D.scrollIntoView({behavior:'smooth'});}
 $('#f').onsubmit=async ev=>{ev.preventDefault();const er=$('#ferr');er.hidden=true;if(!ENABLED)return;
  if(!$('#title').value.trim()){er.textContent='Dê um nome ao apartamento.';er.hidden=false;return;}
- const b=$('#save');b.disabled=true;b.textContent='Salvando…';
- try{if(slug&&token){await api(`/api/guides/${slug}/save`,{token,data:collect()});}else{const j=await api('/api/guides',{data:collect()});slug=j.slug;token=j.token;history.replaceState(null,'','#'+slug+'.'+token);}
-  showDone();b.textContent='Salvar alterações';}catch(e){er.textContent=e.message;er.hidden=false;b.textContent=slug?'Salvar alterações':'Salvar e gerar o guia';}b.disabled=false;};
-(async()=>{const m=location.hash.slice(1).match(/^([a-z0-9-]{6,80})\.([\w-]{10,100})$/);if(m&&ENABLED){try{const j=await api(`/api/guides/${m[1]}/load`,{token:m[2]});slug=m[1];token=m[2];fill(j.data);$('#save').textContent='Salvar alterações';showDone();window.scrollTo(0,0);}catch(e){$('#ferr').textContent='Não consegui abrir este guia para edição. Confira o link.';$('#ferr').hidden=false;}}else addTip();})();
+ let tr=false;const b=$('#save');b.disabled=true;b.textContent='Salvando e traduzindo…';
+ try{if(slug&&token){tr=(await api(`/api/guides/${slug}/save`,{token,data:collect()})).translated;}else{const j=await api('/api/guides',{data:collect()});slug=j.slug;token=j.token;tr=j.translated;history.replaceState(null,'','#'+slug+'.'+token);}
+  showDone(tr);b.textContent='Salvar alterações';}catch(e){er.textContent=e.message;er.hidden=false;b.textContent=slug?'Salvar alterações':'Salvar e gerar o guia';}b.disabled=false;};
+(async()=>{const m=location.hash.slice(1).match(/^([a-z0-9-]{6,80})\.([\w-]{10,100})$/);if(m&&ENABLED){try{const j=await api(`/api/guides/${m[1]}/load`,{token:m[2]});slug=m[1];token=m[2];fill(j.data);$('#save').textContent='Salvar alterações';showDone(!!(j.data.i18n&&j.data.i18n.en));window.scrollTo(0,0);}catch(e){$('#ferr').textContent='Não consegui abrir este guia para edição. Confira o link.';$('#ferr').hidden=false;}}else addTip();})();
 </script></body></html>

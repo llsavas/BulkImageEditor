@@ -804,6 +804,55 @@ def run_upload_job(job, opts):
         job["finished"] = time.time()
 
 
+def ai_translate(src):
+    """Translate the host's guide text into English and Spanish with whichever AI key is set. Returns {'en':..., 'es':...} or raises."""
+    prompt = ("Translate the JSON values below from Brazilian Portuguese into English (key 'en') and Spanish (key 'es'). "
+              "This is a vacation-rental guest guide. Keep the exact same JSON structure (same keys, same list lengths, same order). "
+              "Keep numbers, times, codes, prices, e-mail/phone, brand names and street or place names unchanged. Do not add or remove anything. "
+              'Reply with JSON only: {"en": {...}, "es": {...}}.\n\n' + json.dumps(src, ensure_ascii=False))
+    if OPENAI_API_KEY:
+        base = os.environ.get("OPENAI_BASE", "https://api.openai.com")
+        body = json.dumps({"model": os.environ.get("OPENAI_TEXT_MODEL", "gpt-4o-mini"), "response_format": {"type": "json_object"},
+                           "messages": [{"role": "user", "content": prompt}]}).encode()
+        req = urllib.request.Request(base + "/v1/chat/completions", data=body, method="POST",
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + OPENAI_API_KEY})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            txt = json.loads(r.read())["choices"][0]["message"]["content"]
+    else:
+        base = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
+        body = json.dumps({"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json"}}).encode()
+        req = urllib.request.Request(f"{base}/v1beta/models/{os.environ.get('GEMINI_TEXT_MODEL', 'gemini-2.5-flash')}:generateContent", data=body, method="POST",
+                                     headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            txt = json.loads(r.read())["candidates"][0]["content"]["parts"][0]["text"]
+    out = json.loads(txt)
+    return guides.clean_i18n(out)
+
+
+def with_translations(data, old=None):
+    """Attach en/es text to a cleaned guide. Reuses the old translation when the source text did not change."""
+    h = guides.src_hash(data)
+    data["i18n_src"], data["i18n"] = "", {}
+    if old and old.get("i18n_src") == h and old.get("i18n"):
+        data["i18n_src"], data["i18n"] = h, old["i18n"]
+        return True
+    if not AI_ENABLED:
+        return False
+    try:
+        src = guides.source_for_translation(data)
+        tr = ai_translate(src)
+        ok = {}
+        for l, t in tr.items():       # keep only translations whose shape matches the source
+            if len(t.get("notes", [])) == len(src["notes"]) and all(len(t[k]) == len(src[k]) for k in guides.LIST_KEYS) and t.get("title"):
+                ok[l] = t
+        if len(ok) == 2:
+            data["i18n_src"], data["i18n"] = h, ok
+            return True
+    except Exception as e:
+        print("translate failed:", type(e).__name__)
+    return False
+
+
 def build_zip(job, order, ai=()):
     ids = [i["id"] for i in job["items"]]
     chosen = [i for i in order if i in ids] if order else ids
@@ -1016,8 +1065,9 @@ class H(BaseHTTPRequestHandler):
         base = self.base_url()
         if qr:
             return self.send(200, guides.qr_svg(f"{base}/guia/{slug}"), "image/svg+xml", {"Cache-Control": "public, max-age=3600"})
-        page = guides.render(guides.clean(g), BRAND_NAME, BRAND_COLOR, base)
-        return self.send(200, page, "text/html; charset=utf-8", {"Cache-Control": "public, max-age=60", "X-Robots-Tag": "noindex"})
+        lang = guides.pick_lang(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("lang", [""])[0], self.headers.get("Accept-Language"))
+        page = guides.render(guides.clean(g), BRAND_NAME, BRAND_COLOR, base, lang, slug)
+        return self.send(200, page, "text/html; charset=utf-8", {"Cache-Control": "public, max-age=60", "Vary": "Accept-Language", "X-Robots-Tag": "noindex"})
 
     def post_guide(self, path):
         if not guides.enabled():
@@ -1044,11 +1094,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"title": title, "photos": urls, "listing_url": url})
             if path == "/api/guides":
                 data = guides.clean(body.get("data"))
+                translated = with_translations(data)
                 token = secrets.token_urlsafe(24)
                 for _ in range(3):
                     slug = guides.new_slug(data["title"])
                     if guides.rpc("guide_create", {"p_slug": slug, "p_edit_hash": guides.hash_token(token), "p_data": data}):
-                        return self.send(200, {"slug": slug, "token": token})
+                        return self.send(200, {"slug": slug, "token": token, "translated": translated})
                 return self.send(500, {"error": "Não consegui criar o guia. Tente de novo."})
             m = re.match(r"^/api/guides/([a-z0-9-]{6,80})/(load|save)$", path)
             if m:
@@ -1061,8 +1112,13 @@ class H(BaseHTTPRequestHandler):
                     if not d:
                         return self.send(403, {"error": "Link de edição inválido."})
                     return self.send(200, {"data": guides.clean(d)})
-                ok = guides.rpc("guide_update", {"p_slug": m.group(1), "p_edit_hash": h, "p_data": guides.clean(body.get("data"))})
-                return self.send(200, {"ok": True}) if ok else self.send(403, {"error": "Link de edição inválido."})
+                old = guides.rpc("guide_get_edit", {"p_slug": m.group(1), "p_edit_hash": h})
+                if not old:
+                    return self.send(403, {"error": "Link de edição inválido."})
+                data = guides.clean(body.get("data"))
+                translated = with_translations(data, guides.clean(old))
+                ok = guides.rpc("guide_update", {"p_slug": m.group(1), "p_edit_hash": h, "p_data": data})
+                return self.send(200, {"ok": True, "translated": translated}) if ok else self.send(403, {"error": "Link de edição inválido."})
         except UserError as e:
             return self.send(400, {"error": str(e)})
         except Exception as e:

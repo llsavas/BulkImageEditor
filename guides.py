@@ -85,21 +85,21 @@ def localized(d, lang):
 
 
 UI = {
-    "pt": dict(guide="Guia do hóspede", welcome="Boas-vindas", host="Seu anfitrião", checkin="Check-in e check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Até",
+    "pt": dict(hello="Bem-vindo", enjoy="Aproveite sua estadia", search="Buscar no guia", home="Início", noresult="Nada encontrado.", rate="Avaliação", guide="Guia do hóspede", welcome="Boas-vindas", host="Seu anfitrião", checkin="Check-in e check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Até",
                door="Código da porta", wifi="Wi-Fi", net="Rede", pw="Senha", copy="Copiar", copied="Copiado ✓", sel="Selecione e copie", rules="Regras da casa", house="A casa", photos="Fotos",
                region="A região", eat="Onde comer", see="O que visitar", shop="Compras", other="Outras dicas", map="Ver no mapa", near="Perto daqui", rest="Restaurantes", cafes="Cafés",
                markets="Mercados", pharm="Farmácias", parks="Parques", hosp="Hospitais", q_rest="restaurantes", q_cafes="cafés", q_markets="supermercados", q_pharm="farmácias", q_parks="parques", q_hosp="hospitais",
                near_of="perto de", getting="Como chegar", contacts="Contatos", talk="Falar com", the_host="o anfitrião", emerg="Emergências", police="Polícia", fire="Bombeiros",
                review="Avaliar sua estadia no Airbnb", save="Guardar este guia", save_t="Abra o menu do navegador e escolha <b>Adicionar à tela inicial</b>. No iPhone: botão de compartilhar, depois <b>Adicionar à Tela de Início</b>.",
                made="Guia feito com", short=dict(checkin="Check-in", casa="A casa", regiao="Região", chegar="Chegar", app="Guardar")),
-    "en": dict(guide="Guest guide", welcome="Welcome", host="Your host", checkin="Check-in & check-out", ci="Check-in", ci_from="from", co="Check-out", co_until="By",
+    "en": dict(hello="Welcome", enjoy="Enjoy your stay", search="Search the guide", home="Home", noresult="Nothing found.", rate="Review", guide="Guest guide", welcome="Welcome", host="Your host", checkin="Check-in & check-out", ci="Check-in", ci_from="from", co="Check-out", co_until="By",
                door="Door code", wifi="Wi-Fi", net="Network", pw="Password", copy="Copy", copied="Copied ✓", sel="Select and copy", rules="House rules", house="The home", photos="Photos",
                region="The area", eat="Where to eat", see="What to see", shop="Shopping", other="More tips", map="View on map", near="Nearby", rest="Restaurants", cafes="Cafés",
                markets="Groceries", pharm="Pharmacies", parks="Parks", hosp="Hospitals", q_rest="restaurants", q_cafes="cafes", q_markets="supermarkets", q_pharm="pharmacies", q_parks="parks", q_hosp="hospitals",
                near_of="near", getting="Getting here", contacts="Contacts", talk="Message", the_host="your host", emerg="Emergencies", police="Police", fire="Fire dept.",
                review="Review your stay on Airbnb", save="Save this guide", save_t="Open your browser menu and choose <b>Add to Home Screen</b>. On iPhone: tap Share, then <b>Add to Home Screen</b>.",
                made="Guide made with", short=dict(checkin="Check-in", casa="Home", regiao="Area", chegar="Getting here", app="Save")),
-    "es": dict(guide="Guía del huésped", welcome="Bienvenida", host="Tu anfitrión", checkin="Check-in y check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Hasta",
+    "es": dict(hello="Bienvenido", enjoy="Disfruta tu estancia", search="Buscar en la guía", home="Inicio", noresult="No se encontró nada.", rate="Valoración", guide="Guía del huésped", welcome="Bienvenida", host="Tu anfitrión", checkin="Check-in y check-out", ci="Check-in", ci_from="a partir de", co="Check-out", co_until="Hasta",
                door="Código de la puerta", wifi="Wi-Fi", net="Red", pw="Contraseña", copy="Copiar", copied="Copiado ✓", sel="Selecciona y copia", rules="Normas de la casa", house="La casa", photos="Fotos",
                region="La zona", eat="Dónde comer", see="Qué visitar", shop="Compras", other="Más consejos", map="Ver en el mapa", near="Cerca de aquí", rest="Restaurantes", cafes="Cafés",
                markets="Supermercados", pharm="Farmacias", parks="Parques", hosp="Hospitales", q_rest="restaurantes", q_cafes="cafés", q_markets="supermercados", q_pharm="farmacias", q_parks="parques", q_hosp="hospitales",
@@ -227,26 +227,29 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
     if d["photos"]:
         g_ = "".join(f'<a href="{E(p)}?im_w=1440" target="_blank" rel="noopener"><img loading="lazy" src="{E(p)}?im_w=480" alt=""></a>' for p in d["photos"])
         secs.append(("fotos", "📸", T["photos"], f'<div class="gal">{g_}</div>'))
-    # region
+    # region + tips per category
     area = d["area"]
-    reg = []
-    names = {"eat": T["eat"], "see": T["see"], "shop": T["shop"], "other": T["other"]}
-    for cat in ("eat", "see", "shop", "other"):
-        its = [p for p in d["places"] if p["cat"] == cat]
-        if not its:
-            continue
-        reg.append(f"<h3>{names[cat]}</h3>")
-        for p in its:
+
+    def place_cards(cat):
+        out = []
+        for p in [p for p in d["places"] if p["cat"] == cat]:
             q = f'{p["name"]} {p.get("geo") or area}'.strip()
-            reg.append(f'<div class="place"><b>{E(p["name"])}</b>' + (f'<p>{E(p["note"])}</p>' if p["note"] else "") +
+            out.append(f'<div class="place"><b>{E(p["name"])}</b>' + (f'<p>{E(p["note"])}</p>' if p["note"] else "") +
                        f'<a href="{E(maps_url(q))}" target="_blank" rel="noopener">{T["map"]} ↗</a></div>')
+        return "".join(out)
+    reg = []
     if area or d.get("geo"):
         reg.append(f'<h3>{T["near"]}</h3><div class="chips">' + "".join(
             f'<a href="{E(maps_url(q + " " + T["near_of"] + " " + (d.get("geo") or area)))}" target="_blank" rel="noopener">{lab}</a>'
             for lab, q in ((f"🍽️ {T['rest']}", T["q_rest"]), (f"☕ {T['cafes']}", T["q_cafes"]), (f"🛒 {T['markets']}", T["q_markets"]),
                            (f"💊 {T['pharm']}", T["q_pharm"]), (f"🌳 {T['parks']}", T["q_parks"]), (f"🏥 {T['hosp']}", T["q_hosp"]))) + "</div>")
+    if place_cards("other"):
+        reg.append(f'<h3>{T["other"]}</h3>' + place_cards("other"))
     if reg:
-        secs.append(("regiao", "🗺️", T["region"], "".join(reg)))
+        secs.append(("regiao", "📍", T["region"], "".join(reg)))
+    for cat, ic in (("eat", "🍽️"), ("see", "🏛️"), ("shop", "🛍️")):
+        if place_cards(cat):
+            secs.append((cat, ic, T[cat], place_cards(cat)))
     if d["getting_there"]:
         secs.append(("chegar", "🚗", T["getting"], ul(d["getting_there"])))
     ct = []
@@ -254,42 +257,77 @@ def render(g, brand, color, base_url, lang="pt", slug=""):
         ct.append(f'<a class="btn" href="https://wa.me/{E(d["host_phone"])}" target="_blank" rel="noopener">💬 {T["talk"]} {E(d["host_name"] or T["the_host"])}</a>')
     if d["contacts"]:
         ct.append(ul(d["contacts"]))
-    ct.append(f'<h3>{T["emerg"]}</h3><div class="chips"><a href="tel:190">🚓 {T["police"]} 190</a><a href="tel:192">🚑 SAMU 192</a><a href="tel:193">🚒 {T["fire"]} 193</a></div>')
+    emerg = f'<a href="tel:190"><b>190</b> {T["police"]}</a><a href="tel:192"><b>192</b> SAMU</a><a href="tel:193"><b>193</b> {T["fire"]}</a>'
+    if ct:
+        secs.append(("contatos", "📞", T["contacts"], "".join(ct)))
     if d["listing_url"]:
-        ct.append(f'<p><a class="btn alt" href="{E(d["listing_url"])}" target="_blank" rel="noopener">⭐ {T["review"]}</a></p>')
-    secs.append(("contatos", "📞", T["contacts"], "".join(ct)))
-    secs.append(("app", "📲", T["save"], f'<p>{T["save_t"]}</p>'))
-    nav = "".join(f'<a href="#{i}" title="{E(t)}"><span>{ic}</span><small>{E(T["short"].get(i, t.split(" ")[0]))}</small></a>' for i, ic, t, _ in secs)
-    body = "".join(f'<section id="{i}"><h2><span>{ic}</span> {E(t)}</h2>{h}</section>' for i, ic, t, h in secs)
+        secs.append(("avaliacao", "⭐", T["rate"], f'<p><a class="btn alt" href="{E(d["listing_url"])}" target="_blank" rel="noopener">⭐ {T["review"]}</a></p>'))
+    order = ["boas-vindas", "checkin", "wifi", "regras", "contatos", "casa", "fotos", "regiao", "eat", "see", "shop", "chegar", "avaliacao"]
+    secs.sort(key=lambda s: order.index(s[0]) if s[0] in order else 99)
+    tint = ["#FDEBD3", "#DDF1E6", "#FFE0EC", "#DDEFF1"]
+    tiles = "".join(f'<a class="tile" href="#{i}" data-s="{i}"><span style="background:{tint[n % 4]}">{ic}</span><small>{E(T["short"].get(i) or t)}</small></a>' for n, (i, ic, t, _) in enumerate(secs))
+    body = "".join(f'<section id="s-{i}" data-t="{E(t)}"><h2><span>{ic}</span> {E(t)}</h2>{h}</section>' for i, ic, t, h in secs)
     js_copied, js_sel = json.dumps(T["copied"]), json.dumps(T["sel"])
     switch = "".join('<a href="?lang=%s"%s>%s</a>' % (l, ' class="on"' if l == lang else "", l.upper()) for l in LANGS)
-    cover = f'<img class="cover" src="{E(d["photos"][0])}?im_w=1200" alt="">' if d["photos"] else ""
+    cover = f'<img src="{E(d["photos"][0])}?im_w=1200" alt="">' if d["photos"] else ""
     return f'''<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0E5A43"><title>{E(d["title"])} · {T["guide"]}</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#FFF7EC"><title>{E(d["title"])} · {T["guide"]}</title>
 <style>
 :root{{--accent:{color};--green:#0E5A43;--ink:#15372B;--bg:#FFF7EC;--line:#F0D9BC}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}}
-header{{position:relative;color:#fff;background:var(--green);min-height:280px;display:flex;align-items:flex-end;overflow:hidden}}
-.cover{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}}
-header .lang{{position:absolute;top:14px;right:14px;z-index:2;display:flex;gap:6px}}.lang a{{color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:6px 11px;border-radius:999px;background:rgba(0,0,0,.35)}}.lang a.on{{background:#fff;color:var(--green)}}
-header:after{{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(14,60,45,.88))}}
-.hd{{position:relative;z-index:1;padding:24px 20px;max-width:760px;margin:auto;width:100%}}
-.hd small{{letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.9}}.hd h1{{margin:6px 0 0;font-size:clamp(28px,7vw,44px);line-height:1.08}}
-nav{{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:6px 10px;scrollbar-width:none}}
-nav a{{flex:none;text-decoration:none;color:var(--ink);text-align:center;padding:4px 10px;border-radius:12px;min-width:62px}}nav a span{{display:block;font-size:22px}}nav small{{font-size:12px;font-weight:600}}
-main{{max-width:760px;margin:auto;padding:12px 16px 60px}}
-section{{background:#fff;border:2px solid var(--line);border-radius:22px;padding:18px 20px;margin:16px 0;scroll-margin-top:84px}}
+.wrap{{max-width:620px;margin:auto;padding:0 18px 50px}}
+.lang{{display:flex;gap:6px;justify-content:flex-end;padding:14px 0 0}}.lang a{{color:var(--ink);text-decoration:none;font-weight:700;font-size:13px;padding:6px 11px;border-radius:999px;background:#fff;border:1px solid var(--line)}}.lang a.on{{background:var(--green);color:#fff;border-color:var(--green)}}
+.hero{{text-align:center;padding:8px 0 4px}}.hero h1{{margin:6px 0 0;font:600 clamp(40px,12vw,58px)/1.05 Georgia,"Times New Roman",serif;letter-spacing:.06em;text-transform:uppercase;color:var(--green)}}
+.hero p{{margin:6px 0 0;letter-spacing:.2em;text-transform:uppercase;font-size:13px;color:#5A6B60}}.hero .ptitle{{letter-spacing:0;text-transform:none;font-size:15px;margin-top:10px;font-weight:600;color:var(--ink)}}
+.cover{{margin:14px 0 0;border-radius:24px;overflow:hidden;aspect-ratio:16/8;background:var(--green)}}.cover img{{width:100%;height:100%;object-fit:cover;display:block}}
+.search{{margin:18px 0 12px}}.search input{{width:100%;font:inherit;padding:14px 18px 14px 46px;border:2px solid var(--line);border-radius:999px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%235A6B60' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='M13 13l5 5'/%3E%3C/svg%3E") no-repeat 16px center}}
+.search input:focus{{outline:3px solid color-mix(in srgb,var(--accent) 35%,white);border-color:var(--accent)}}
+.tiles{{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px;margin:18px 0}}.tile{{text-align:center;text-decoration:none;color:var(--ink)}}
+.tile span{{display:grid;place-items:center;width:74px;height:74px;border-radius:50%;margin:0 auto 8px;font-size:30px}}.tile small{{display:block;font-size:14px;font-weight:600;line-height:1.25}}
+.card{{background:#fff;border:2px solid var(--line);border-radius:20px;padding:16px 20px;margin:14px 0}}.card h3{{margin:0 0 4px;font-size:17px}}.card p{{margin:4px 0;color:#3b4d43;font-size:16px}}
+.em{{background:#FFE9E3;border-color:#FFD2C6}}.em h3{{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#8a3a26}}.em .chips a{{background:#fff;color:var(--ink)}}.em b{{color:#B0452B}}
+.bar{{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:12px 0}}.bar button{{font:inherit;font-weight:700;border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer;color:var(--green)}}
+section{{background:#fff;border:2px solid var(--line);border-radius:22px;padding:18px 20px;margin:0 0 16px}}
+.js section{{display:none}}.js section.on{{display:block}}.js #view{{display:none}}.js .viewing #view{{display:block}}.js .viewing #hb,.js .viewing #hb2{{display:none}}.js .viewing:not(.searching) .search{{display:none}}
 h2{{margin:0 0 10px;font-size:22px;color:var(--green)}}h3{{margin:16px 0 6px;font-size:17px}}ul{{margin:6px 0;padding-left:20px}}li{{margin:4px 0}}p{{margin:8px 0}}.muted{{color:#5A6B60}}
 .code{{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FDEBD3;border-radius:14px;padding:10px 14px;margin:8px 0}}.code span{{font-size:14px;color:#5A6B60;min-width:110px}}.code b{{font-size:20px;letter-spacing:.04em;word-break:break-all}}
 .copy,.btn{{font:inherit;font-weight:700;border:0;border-radius:999px;padding:9px 16px;background:var(--accent);color:#fff;text-decoration:none;display:inline-block;cursor:pointer}}.btn.alt{{background:var(--green)}}.btn{{margin:6px 0}}
 .gal{{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}}.gal img{{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block}}
 .place{{border-top:1px solid var(--line);padding:10px 0}}.place p{{margin:2px 0 4px;color:#3b4d43}}.place a,.chips a{{color:var(--green);font-weight:700}}
 .chips{{display:flex;flex-wrap:wrap;gap:8px}}.chips a{{background:#FDEBD3;border-radius:999px;padding:8px 14px;text-decoration:none}}
-  .hostrow{{display:flex;align-items:center;gap:12px}}.hostph{{width:56px;height:56px;border-radius:50%;object-fit:cover}}
-footer{{text-align:center;color:#5A6B60;font-size:14px;padding:0 16px 40px}}footer a{{color:var(--green)}}
-</style></head><body>
-<header>{cover}<div class="lang">{switch}</div><div class="hd"><small>{T["guide"]}</small><h1>{E(d["title"])}</h1></div></header>
-<nav>{nav}</nav><main>{body}</main>
+.hostrow{{display:flex;align-items:center;gap:12px}}.hostph{{width:56px;height:56px;border-radius:50%;object-fit:cover}}
+.none{{text-align:center;color:#5A6B60;padding:20px 0}}
+footer{{text-align:center;color:#5A6B60;font-size:14px;padding:10px 16px 40px}}footer a{{color:var(--green)}}
+</style></head><body><div class="wrap">
+<div class="lang">{switch}</div>
+<div id="home">
+<div id="hb">
+<div class="hero"><h1>{T["hello"]}</h1><p>{T["enjoy"]}</p><p class="ptitle">{E(d["title"])}</p></div>
+<div class="cover">{cover}</div>
+</div>
+<div class="search"><input id="q" type="search" placeholder="{T["search"]}" aria-label="{T["search"]}" autocomplete="off"></div>
+<div id="hb2">
+<div class="tiles" id="tiles">{tiles}</div>
+<div class="card"><h3>{T["save"]}</h3><p>{T["save_t"]}</p></div>
+<div class="card em"><h3>{T["emerg"]}</h3><div class="chips">{emerg}</div></div>
+</div>
+</div>
+<div id="view"><div class="bar"><button id="back" type="button">← {T["home"]}</button></div>
+<div id="none" class="none" hidden>{T["noresult"]}</div>
+<main>{body}</main></div>
 <footer>{T["made"]} <a href="{E(base_url)}/criar-guia">{E(brand)}</a></footer>
-<script>document.querySelectorAll('.copy').forEach(function(b){{b.onclick=function(){{var t=b.dataset.t;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){{b.textContent={js_copied}}},function(){{b.textContent={js_sel}}})}}}})</script>
+</div>
+<script>
+document.documentElement.className='js';
+var secs=[].slice.call(document.querySelectorAll('section')),body=document.body;
+function norm(s){{return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'')}}
+function openSec(id){{body.classList.remove('searching');secs.forEach(function(s){{s.classList.toggle('on',s.id==='s-'+id)}});body.classList.add('viewing');document.getElementById('none').hidden=true;window.scrollTo(0,0)}}
+function goHome(){{body.classList.remove('viewing');body.classList.remove('searching');secs.forEach(function(s){{s.classList.remove('on')}});document.getElementById('q').value='';history.replaceState(null,'',location.pathname+location.search)}}
+document.querySelectorAll('.tile').forEach(function(a){{a.onclick=function(e){{e.preventDefault();history.pushState({{s:a.dataset.s}},'','#'+a.dataset.s);openSec(a.dataset.s)}}}});
+document.getElementById('back').onclick=function(){{if(history.state&&history.state.s)history.back();else goHome()}};
+window.addEventListener('popstate',function(){{var h=location.hash.slice(1);if(h&&document.getElementById('s-'+h))openSec(h);else goHome()}});
+document.getElementById('q').addEventListener('input',function(){{var q=norm(this.value.trim());if(!q){{goHome();return}}var n=0;secs.forEach(function(s){{var m=norm(s.textContent).indexOf(q)>=0;s.classList.toggle('on',m);if(m)n++}});body.classList.add('viewing');body.classList.add('searching');document.getElementById('none').hidden=n>0}});
+if(location.hash&&document.getElementById('s-'+location.hash.slice(1)))openSec(location.hash.slice(1));
+document.querySelectorAll('.copy').forEach(function(b){{b.onclick=function(){{var t=b.dataset.t;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){{b.textContent={js_copied}}},function(){{b.textContent={js_sel}}})}}}})
+</script>
 </body></html>'''

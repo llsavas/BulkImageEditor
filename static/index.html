@@ -114,8 +114,9 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 .th .no{position:absolute;left:6px;top:6px;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:rgba(14,17,22,.78);color:#fff;font-size:12.5px;font-weight:700;display:grid;place-items:center}
 .th .chip{position:absolute;left:6px;bottom:6px;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-size:12px;font-weight:700}
 .th .chip.alt{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}
-.th .x{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--ink);font-size:15px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s}
-.th:hover .x,.th .x:focus-visible,.th.removed .x{opacity:1}
+.th .x{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#fff;font-size:15px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.35);z-index:2}
+.th .x[aria-pressed=false]{background:rgba(255,255,255,.85);border-color:rgba(0,0,0,.35)}
+.selbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.selbar b{font-weight:700}.selbar button{font:inherit;font-weight:600;border:2px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;color:var(--green)}
 .th button.pick{position:absolute;inset:0;border:0;background:transparent;cursor:pointer;padding:0}
 
 @media (max-width:860px){
@@ -406,6 +407,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         </details>
       </div>
       <div class="unl" id="unl" hidden role="status"><b>Liberando as outras fotos…</b><span id="unlt"></span><div class="track"><i id="unlbar"></i></div></div>
+      <div class="selbar" id="selbar" hidden><b id="selcount"></b><button type="button" id="selall">Selecionar todas</button><button type="button" id="selnone">Limpar seleção</button></div>
       <div class="thumbs" id="thumbs"></div>
     </div>
   </section>
@@ -572,9 +574,10 @@ function renderAll() { renderThumbs(); renderViewer(); renderBar(); renderSugges
 
 function renderBar() {
   const k = kept();
-  $('#rsub').textContent = ($('#rsub').dataset.base || '') + (unlocked ? ` · ${k.length} no ZIP` : ' · 1 liberada, o resto bloqueado por enquanto');
+  $('#rsub').textContent = ($('#rsub').dataset.base || '') + (unlocked ? ` · ${k.length} selecionadas` : ' · 1 liberada, o resto bloqueado por enquanto');
   const a = $('#dl');
-  a.textContent = unlocked ? `Baixar ZIP (${k.length})` : 'Baixar a foto liberada';
+  a.textContent = unlocked ? (k.length ? `Baixar selecionadas (${k.length})` : 'Selecione fotos para baixar') : 'Baixar a foto liberada';
+  $('#selbar').hidden = !unlocked; $('#selcount').textContent = `${k.length} de ${photos.length} selecionadas`;
   if (k.length) { a.href = `/api/jobs/${jobId}/zip?order=${k.map(p => p.id).join(',')}&ai=${k.filter(p => p.ai === 'ok').map(p => p.id).join(',')}`; a.setAttribute('aria-disabled', 'false'); }
   else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
 }
@@ -594,12 +597,12 @@ function renderThumbs() {
   photos.forEach((p, i) => {
     const d = document.createElement('div'); d.className = 'th' + (removed.has(p.id) ? ' removed' : '') + (avail(p) ? '' : ' locked'); d.draggable = unlocked; d.dataset.i = i;
     if (i === sel) d.setAttribute('aria-current', 'true');
-    const im = new Image(); im.src = img(p.id, 'thumb'); im.alt = ''; im.loading = 'lazy';
+    const im = new Image(); im.src = img(p.id, 'thumb') + (unlocked ? '?u=1' : ''); im.alt = ''; im.loading = 'lazy';
     const pick = document.createElement('button'); pick.className = 'pick'; pick.type = 'button'; pick.setAttribute('aria-label', `Show photo ${i + 1}`);
     pick.onclick = () => { sel = i; renderThumbs(); renderViewer(); };
     const no = document.createElement('span'); no.className = 'no'; no.textContent = i + 1;
-    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = removed.has(p.id) ? '+' : '×';
-    x.setAttribute('aria-label', removed.has(p.id) ? `Restore photo ${i + 1}` : `Remove photo ${i + 1}`);
+    const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.textContent = removed.has(p.id) ? '' : '✓'; x.setAttribute('aria-pressed', removed.has(p.id) ? 'false' : 'true');
+    x.setAttribute('aria-label', removed.has(p.id) ? `Incluir a foto ${i + 1} no download` : `Tirar a foto ${i + 1} do download`);
     x.onclick = ev => { ev.stopPropagation(); toggleRemove(i); };
     d.append(im, pick, no);
     if (unlocked) d.append(x);
@@ -688,7 +691,7 @@ function renderViewer() {
   const gone = removed.has(p.id), first = kept()[0] && kept()[0].id === p.id;
   $('#prev').disabled = sel === 0; $('#next').disabled = sel === photos.length - 1;
   $('#earlier').disabled = sel === 0; $('#later').disabled = sel === photos.length - 1;
-  $('#cover').disabled = first && !gone; $('#remove').textContent = gone ? 'Restaurar' : 'Remover';
+  $('#cover').disabled = first && !gone; $('#remove').textContent = gone ? 'Incluir no download' : 'Tirar do download';
   const v = $('#vinfo'); v.textContent = '';
   const add = (t, c) => { const s = document.createElement('span'); s.textContent = t; if (c) s.className = c; v.append(s); };
   if (!open) { add(`Foto ${sel + 1} de ${photos.length}`); add('Bloqueada por enquanto', 'warn'); return; }
@@ -698,7 +701,7 @@ function renderViewer() {
   if (p.sky) add('Céu trocado por um azul', 'good');
   if (p.best) add('Melhor foto do conjunto', 'good');
   if (p.warn) add(p.warn, 'warn');
-  if (gone) add('Fora do ZIP', 'warn');
+  if (gone) add('Fora do download', 'warn');
 }
 
 const go = d => { sel = Math.max(0, Math.min(photos.length - 1, sel + d)); renderThumbs(); renderViewer(); };
@@ -707,6 +710,8 @@ $('#earlier').onclick = () => { move(sel, sel - 1); sel--; renderAll(); };
 $('#later').onclick = () => { move(sel, sel + 1); sel++; renderAll(); };
 $('#cover').onclick = () => { removed.delete(photos[sel].id); move(sel, 0); sel = 0; renderAll(); };
 $('#remove').onclick = () => toggleRemove(sel);
+$('#selall').onclick = () => { removed.clear(); renderAll(); };
+$('#selnone').onclick = () => { photos.forEach(p => removed.add(p.id)); renderAll(); };
 $('#again').onclick = () => { show('start'); };
 document.addEventListener('keydown', e => { if ($('#result').hidden || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || document.activeElement.id === 'handle') return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
 

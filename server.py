@@ -455,11 +455,11 @@ TIDY_FREE_HITS = {}
 TIDY_PROMPT = 'Melhore esta fotografia imobiliária para um anúncio premium no Airbnb, utilizando técnicas profissionais de edição fotográfica, sem descaracterizar o ambiente original.\n\nIluminação e exposição\n- Aumente a luminosidade de maneira equilibrada e natural.\n- Recupere detalhes nas sombras e controle as áreas superexpostas.\n- Equilibre a iluminação artificial com a luz natural.\n- Preserve a vista real da janela.\n\nCores e texturas\n- Corrija o balanço de branco, eliminando tons excessivamente azulados ou amarelados.\n- Preserve as cores originais das paredes, móveis e decoração.\n- Utilize saturação moderada e contraste equilibrado.\n- Realce as texturas naturais dos materiais sem exagerar na nitidez.\n\nOrganização e apresentação\n- Alise a roupa de cama, removendo vincos e amassados excessivos.\n- Organize os travesseiros e as toalhas de maneira elegante e natural, seguindo padrões de hotelaria.\n- Corrija pequenas desorganizações visuais, sem adicionar objetos decorativos inexistentes.\n\nComposição fotográfica\n- Corrija suavemente a perspectiva e as linhas verticais, como se a fotografia tivesse sido realizada por um fotógrafo profissional utilizando tripé.\n- Preserve as proporções, dimensões e o enquadramento horizontal original.\n- Não aumente artificialmente o tamanho do ambiente ou dos móveis.\n\nResultado esperado\nUma fotografia clara, convidativa, sofisticada e autêntica, otimizada para aumentar o interesse e o CTR do anúncio no Airbnb.\nO resultado deve parecer uma fotografia real editada profissionalmente no Adobe Lightroom, e não uma imagem gerada por inteligência artificial.\nNão redesenhe o apartamento, não altere sua arquitetura, não substitua móveis, não invente comodidades e não aplique efeitos exagerados de HDR.\n\nDevolva apenas a fotografia editada, na mesma proporção da original.'
 
 
-def _gemini_request(model, b64, size, modalities):
+def _gemini_request(model, b64, size, modalities, prompt):
     cfg = {"responseModalities": modalities}
     if size:
         cfg["imageConfig"] = {"imageSize": size}
-    body = json.dumps({"contents": [{"parts": [{"text": TIDY_PROMPT}, {"inline_data": {"mime_type": "image/jpeg", "data": b64}}]}],
+    body = json.dumps({"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": b64}}]}],
                        "generationConfig": cfg}).encode()
     base = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
     req = urllib.request.Request(f"{base}/v1beta/models/{model}:generateContent", data=body, method="POST",
@@ -468,7 +468,8 @@ def _gemini_request(model, b64, size, modalities):
         return json.loads(r.read(60_000_000))
 
 
-def gemini_tidy(jpeg):
+def gemini_tidy(jpeg, prompt=None):
+    prompt = prompt or TIDY_PROMPT
     """Send one photo to Gemini and return the edited PIL image. The key travels only in a header, never in logs or URLs.
     Tries the best model first and quietly falls back (unknown model, or a setting the model does not accept)."""
     import base64
@@ -480,7 +481,7 @@ def gemini_tidy(jpeg):
     data, last = None, None
     for model, size, modal in attempts:
         try:
-            data = _gemini_request(model, b64, size, modal)
+            data = _gemini_request(model, b64, size, modal, prompt)
             break
         except urllib.error.HTTPError as e:
             try:
@@ -528,7 +529,8 @@ def _multipart(fields, files):
     return b"".join(out), f"multipart/form-data; boundary={boundary}"
 
 
-def openai_tidy(jpeg):
+def openai_tidy(jpeg, prompt=None):
+    prompt = prompt or TIDY_PROMPT
     """Edit one photo with OpenAI's image model. The key travels only in a header. Tries the richest request first and
     falls back to the minimal one if the API rejects an option."""
     import base64
@@ -536,7 +538,7 @@ def openai_tidy(jpeg):
     ladders = [{"quality": "high", "input_fidelity": "high"}, {"quality": "high"}, {}]
     last = None
     for extra in ladders:
-        fields = {"model": OPENAI_MODEL, "prompt": TIDY_PROMPT, "n": "1", **extra}
+        fields = {"model": OPENAI_MODEL, "prompt": prompt, "n": "1", **extra}
         body, ctype = _multipart(fields, {"image[]": ("photo.jpg", "image/jpeg", jpeg)})
         req = urllib.request.Request(f"{base}/v1/images/edits", data=body, method="POST",
                                      headers={"Content-Type": ctype, "Authorization": "Bearer " + OPENAI_API_KEY})
@@ -576,8 +578,49 @@ def openai_tidy(jpeg):
     raise UserError("A IA não conseguiu agora (erro %s). %s" % (code, detail[:140]))
 
 
-def ai_tidy(jpeg):
-    return openai_tidy(jpeg) if OPENAI_API_KEY else gemini_tidy(jpeg)
+# Intensity: "enhanced" is the owner's prompt, untouched. The other two only add a short extra block before the last line.
+STYLES = {"natural": 0.0, "enhanced": 0.4, "intense": 0.9}          # strength of the classical finishing step per style
+_STYLE_EXTRA = {
+    "natural": "\n\nIntensidade desta edição: SUTIL. Faça apenas correções discretas de luz, balanço de branco e organização; "
+               "a foto deve ficar muito próxima da original, apenas mais limpa.",
+    "intense": "\n\nIntensidade desta edição: FORTE. Deixe o ambiente bem mais luminoso e arejado, com sombras abertas, "
+               "janelas com a vista visível (recupere o céu e a paisagem estourados), cores vivas porém reais, contraste limpo e "
+               "aparência de fotografia profissional de revista. Mantenha as cores de paredes, roupa de cama e móveis, "
+               "brancos neutros, e não adicione nem remova objetos fixos.",
+}
+
+
+def style_prompt(style):
+    extra = _STYLE_EXTRA.get(style)
+    if not extra:
+        return TIDY_PROMPT
+    tail = "\n\nDevolva apenas a fotografia editada"
+    head, sep, rest = TIDY_PROMPT.partition(tail)
+    return head + extra + sep + rest
+
+
+def ai_tidy(jpeg, style="enhanced"):
+    pr = style_prompt(style)
+    return openai_tidy(jpeg, pr) if OPENAI_API_KEY else gemini_tidy(jpeg, pr)
+
+
+def finish(img, style):
+    """Classical, deterministic last touch after the AI: gentle shadow/highlight balance, contrast, colour and clarity,
+    plus a small tilt correction when the horizon/verticals lean slightly. Never changes the picture's shape."""
+    k = STYLES.get(style, 0.4)
+    if k <= 0:
+        return img
+    try:
+        out = enhance(img, k, 1)
+        tilt = estimate_tilt(out)
+        if 0.4 <= abs(tilt) <= 2.5 and k >= 0.4:
+            out = straighten(out, tilt)
+            if out.size != img.size:
+                out = out.resize(img.size, Image.LANCZOS)
+        return out
+    except Exception as e:
+        print("finish skipped:", type(e).__name__)
+        return img
 
 
 def do_tidy(job, i):
@@ -589,7 +632,7 @@ def do_tidy(job, i):
         src = f.read()
     ref = Image.open(io.BytesIO(src))
     with TIDY_SLOTS:
-        out = ai_tidy(src)
+        out = ai_tidy(src, job.get("style", "enhanced"))
     ra, oa = ref.width / ref.height, out.width / out.height
     if abs(oa - ra) / ra > 0.15:
         raise UserError("A IA mudou o enquadramento da foto, então descartei. Tente de novo.")
@@ -600,6 +643,7 @@ def do_tidy(job, i):
             h = round(out.width / ra); y = (out.height - h) // 2; out = out.crop((0, y, out.width, y + h))
     if out.width > ref.width:
         out = out.resize(ref.size, Image.LANCZOS)
+    out = finish(out, job.get("style", "enhanced"))
     with open(os.path.join(job["dir"], f"{i}_tidy.jpg"), "wb") as f:
         f.write(jpeg_bytes(out, 90))
     with open(os.path.join(job["dir"], f"{i}_tview.jpg"), "wb") as f:
@@ -1182,7 +1226,7 @@ class H(BaseHTTPRequestHandler):
         if not job:
             return self.send(404, {"error": "Esse trabalho expirou. Cole o link de novo."})
         if m.group(2) is None and m.group(3) is None:
-            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error", "ai_errors", "ai_done", "kind", "unlocking", "unlock_done", "unlock_total")}
+            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error", "ai_errors", "ai_done", "kind", "unlocking", "unlock_done", "unlock_total", "style")}
             return self.send(200, out)
         if job["state"] != "done" and m.group(2) == "zip":
             return self.send(409, {"error": "Ainda não está pronto"})
@@ -1260,7 +1304,8 @@ class H(BaseHTTPRequestHandler):
             jid = secrets.token_hex(8)
             job = {"state": "working", "stage": "Começando", "title": None, "total": 0, "done": 0, "items": [], "url": url,
                    "created": now, "dir": tempfile.mkdtemp(prefix="polish-"),
-                   "unlocked": False, "tidy": [], "tidy_tries": 0, "free_id": None, "ai_error": None, "ip": ip}
+                   "unlocked": False, "tidy": [], "tidy_tries": 0, "free_id": None, "ai_error": None, "ip": ip,
+                   "style": body.get("style") if body.get("style") in STYLES else "enhanced"}
             JOBS[jid] = job
         opts = make_opts(body)
 
@@ -1373,7 +1418,8 @@ class H(BaseHTTPRequestHandler):
                 nid = secrets.token_hex(8)
                 JOBS[nid] = {"state": "uploading", "kind": "upload", "stage": "Recebendo as fotos", "title": "Suas fotos", "total": 0, "done": 0,
                              "items": [], "url": "fotos enviadas", "created": now, "dir": tempfile.mkdtemp(prefix="polish-"),
-                             "unlocked": True, "tidy": [], "tidy_tries": 0, "free_id": None, "ai_error": None, "ip": ip, "raws": []}
+                             "unlocked": True, "tidy": [], "tidy_tries": 0, "free_id": None, "ai_error": None, "ip": ip, "raws": [],
+                             "style": body.get("style") if body.get("style") in STYLES else "enhanced"}
             return self.send(202, {"id": nid})
         job = JOBS.get(jid)
         if not job or job.get("kind") != "upload" or job["ip"] != ip or job["state"] != "uploading":
@@ -1454,6 +1500,8 @@ class H(BaseHTTPRequestHandler):
         # tidy
         if not AI_ENABLED:
             return self.send(503, {"error": "O modo IA ainda não está ligado."})
+        if body.get("style") in STYLES:
+            job["style"] = body["style"]
         try:
             i = int(body.get("id"))
         except (TypeError, ValueError):

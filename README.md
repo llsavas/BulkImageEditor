@@ -67,3 +67,8 @@ Por padrão só a primeira foto é processada; as outras aparecem borradas e blo
 Uma página pública por apartamento (`/guia/<slug>`), com QR code e link secreto de edição. Os dados ficam no Supabase
 (tabela `guide_guides`, acessada só por funções RPC). Variáveis no Render: `SUPABASE_KEY` (chave *publishable*) e,
 opcionalmente, `SUPABASE_URL`.
+
+## Cupom e senha mestra
+Na tela de resultado há o campo "Tenho um cupom". Variáveis no Render: `ADMIN_CODE` (senha mestra, uso ilimitado, até
+`ADMIN_TIDY_MAX` fotos melhoradas, padrão 60) e/ou `UNLOCK_CODES` (códigos de uso único separados por vírgula, até `TIDY_PAID_MAX`).
+Um código válido baixa, processa e melhora todas as outras fotos do anúncio.

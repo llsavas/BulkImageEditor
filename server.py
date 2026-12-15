@@ -444,6 +444,9 @@ if not PAY_URL.startswith("https://"):
     PAY_URL = ""
 UNLOCK_ENABLED = os.environ.get("UNLOCK_ENABLED", "0") == "1"      # off: only the first photo is ever processed
 UNLOCK_CODES = {c.strip() for c in os.environ.get("UNLOCK_CODES", "").split(",") if c.strip()}
+ADMIN_CODE = os.environ.get("ADMIN_CODE", "").strip()                # master code: unlimited uses, set only in Render
+ADMIN_TIDY_MAX = int(os.environ.get("ADMIN_TIDY_MAX", "60"))
+COUPONS_ON = UNLOCK_ENABLED or bool(ADMIN_CODE) or bool(UNLOCK_CODES)
 USED_CODES, CODE_FAILS = set(), {}
 TIDY_PAID_MAX = int(os.environ.get("TIDY_PAID_MAX", "15"))         # AI edits per unlocked listing
 TIDY_FREE_PER_IP_DAY = int(os.environ.get("TIDY_FREE_PER_IP_DAY", "3"))
@@ -832,6 +835,7 @@ def run_job(job, url, opts):
         job["title"], job["total"] = title, len(photos)
         # Only the first photo is edited. The others are just small teasers (served blurred, never edited, never in the ZIP).
         job["stage"] = "Baixando as fotos"
+        job["photos_meta"], job["opts"] = photos, opts
 
         def teaser(i):
             try:
@@ -1019,6 +1023,58 @@ def with_translations(data, old=None):
     return False
 
 
+def unlock_all(job):
+    """After a valid coupon: download, process and AI-improve every other photo of the listing."""
+    try:
+        photos, opts, free = job["photos_meta"], job["opts"], job["free_id"]
+        ids = [i for i in range(len(photos)) if i != free]
+        job["unlock_total"], job["unlock_done"] = len(ids) * 2, 0
+        d = job["dir"]
+
+        def prep(i):
+            try:
+                raw = download_photo(photos[i])
+                before, after, warn, native, tilt, sky = process_one(raw, opts)
+                data = jpeg_bytes(after, 88)
+                for kind, blob in {"after": data, "thumb": jpeg_bytes(after, 80, 480), "before": jpeg_bytes(before, 92),
+                                   "bview": jpeg_bytes(before, 82, 1400), "aview": jpeg_bytes(after, 84, 1400)}.items():
+                    with open(os.path.join(d, f"{i}_{kind}.jpg"), "wb") as f:
+                        f.write(blob)
+                it = {"id": i, "dims": list(after.size), "size": len(data), "warn": warn, "tilt": None, "sky": False, "best": False}
+            except Exception as e:
+                print("unlock prep failed:", type(e).__name__)
+                it = None
+            job["unlock_done"] += 1
+            return it
+        with ThreadPoolExecutor(3) as ex:
+            done = {r["id"]: r for r in ex.map(prep, ids) if r}
+        job["items"] = [x if x["id"] == free else done[x["id"]] for x in job["items"] if x["id"] == free or x["id"] in done]
+        job["skipped"] = len(ids) - len(done)
+        job["unlocked"] = True
+        job["ai_errors"] = {}
+        if AI_ENABLED:
+            cap = job.get("cap", TIDY_PAID_MAX)
+            todo = [x["id"] for x in job["items"] if x["id"] != free and x["id"] not in job["tidy"]][:cap]
+            job["unlock_total"] = len(ids) + len(todo)
+
+            def one(i):
+                try:
+                    do_tidy(job, i)
+                    job["tidy_tries"] += 1
+                except UserError as e:
+                    job["ai_errors"][i] = str(e)
+                except Exception as e:
+                    print("unlock tidy failed:", type(e).__name__)
+                    job["ai_errors"][i] = "Algo deu errado ao melhorar esta foto. Tente de novo."
+                job["unlock_done"] += 1
+            with ThreadPoolExecutor(3) as ex:
+                list(ex.map(one, todo))
+    except Exception as e:
+        print("unlock_all failed:", repr(e))
+    finally:
+        job["unlocking"] = False
+
+
 def build_zip(job, order, ai=()):
     ids = [i["id"] for i in job["items"]]
     chosen = [i for i in order if i in ids] if order else ids
@@ -1118,7 +1174,7 @@ class H(BaseHTTPRequestHandler):
             return self.get_guide(mg.group(1), bool(mg.group(2)))
         if path == "/api/config":
             return self.send(200, {"ai": AI_ENABLED, "pay_url": PAY_URL, "paid_max": TIDY_PAID_MAX,
-                                   "guides": guides.enabled(), "hero": all(os.path.exists(os.path.join(STATIC, n)) for n in ("hero-before.jpg", "hero-after.jpg"))})
+                                   "guides": guides.enabled(), "coupon": COUPONS_ON, "hero": all(os.path.exists(os.path.join(STATIC, n)) for n in ("hero-before.jpg", "hero-after.jpg"))})
         m = re.match(r"^/api/jobs/([0-9a-f]{16})(?:/(zip)|/img/(\d+)/(thumb|bview|aview|tview))?$", path)
         if not m:
             return self.send(404, {"error": "Not found"})
@@ -1126,7 +1182,7 @@ class H(BaseHTTPRequestHandler):
         if not job:
             return self.send(404, {"error": "Esse trabalho expirou. Cole o link de novo."})
         if m.group(2) is None and m.group(3) is None:
-            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error", "ai_errors", "ai_done", "kind")}
+            out = {k: job.get(k) for k in ("state", "stage", "title", "total", "done", "error", "items", "dupes", "skipped", "unlocked", "free_id", "tidy", "ai_error", "ai_errors", "ai_done", "kind", "unlocking", "unlock_done", "unlock_total")}
             return self.send(200, out)
         if job["state"] != "done" and m.group(2) == "zip":
             return self.send(409, {"error": "Ainda não está pronto"})
@@ -1372,19 +1428,25 @@ class H(BaseHTTPRequestHandler):
             return self.send(400, {"error": "Pedido inválido."})
         ip, now = self.ip(), time.time()
         if action == "unlock":
-            if not UNLOCK_ENABLED:
-                return self.send(400, {"error": "A liberação das outras fotos ainda não está disponível."})
+            if not COUPONS_ON:
+                return self.send(400, {"error": "Os cupons ainda não estão disponíveis."})
+            if job.get("unlocking") or job["unlocked"]:
+                return self.send(200, {"unlocked": True, "unlocking": bool(job.get("unlocking"))})
             fails = [t for t in CODE_FAILS.get(ip, []) if now - t < 600]
             if len(fails) >= 8:
                 return self.send(429, {"error": "Muitas tentativas. Espere alguns minutos."})
-            code = str(body.get("code", "")).strip()
+            code = str(body.get("code", "")).strip()[:100]
+            import hmac
             with JOBS_LOCK:
-                if code and code in UNLOCK_CODES and code not in USED_CODES:
-                    USED_CODES.add(code)
-                    job["unlocked"] = True
-                    return self.send(200, {"unlocked": True})
+                master = bool(ADMIN_CODE) and hmac.compare_digest(code.encode(), ADMIN_CODE.encode())
+                if code and (master or (code in UNLOCK_CODES and code not in USED_CODES)) and not job.get("kind") == "upload":
+                    if not master:
+                        USED_CODES.add(code)
+                    job["unlocking"], job["cap"] = True, (ADMIN_TIDY_MAX if master else TIDY_PAID_MAX)
+                    threading.Thread(target=unlock_all, args=(job,), daemon=True).start()
+                    return self.send(200, {"unlocked": True, "unlocking": True})
             CODE_FAILS[ip] = fails + [now]
-            return self.send(400, {"error": "Código inválido ou já usado."})
+            return self.send(400, {"error": "Cupom inválido ou já usado."})
         # tidy
         if not AI_ENABLED:
             return self.send(503, {"error": "O modo IA ainda não está ligado."})
@@ -1405,8 +1467,8 @@ class H(BaseHTTPRequestHandler):
                 if len(hits) >= TIDY_FREE_PER_IP_DAY:
                     return self.send(429, {"error": "Limite diário de testes grátis atingido. Volte amanhã ou libere com o código."})
                 TIDY_FREE_HITS[ip] = hits + [now]
-            if job["unlocked"] and job["tidy_tries"] >= TIDY_PAID_MAX + 2:
-                return self.send(429, {"error": f"Limite de {TIDY_PAID_MAX} fotos com IA por anúncio atingido."})
+            if job["unlocked"] and job["tidy_tries"] >= job.get("cap", TIDY_PAID_MAX) + 2:
+                return self.send(429, {"error": f"Limite de {job.get('cap', TIDY_PAID_MAX)} fotos com IA por anúncio atingido."})
             job["tidy_tries"] += 1
         try:
             dims = do_tidy(job, i)

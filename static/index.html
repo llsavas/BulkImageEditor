@@ -169,6 +169,8 @@ details.opts[open] summary::after{transform:rotate(180deg)}
 .upbtn{width:100%;padding:14px 18px;border-radius:16px;border:2px dashed var(--green);background:transparent;color:var(--green);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
 .upbtn:hover{background:rgba(14,90,67,.07)}
 .upbtn:disabled{opacity:.5;cursor:default}
+.coupon{margin:8px 0 14px}.coupon summary{cursor:pointer;font-weight:700;color:var(--green)}.coupon form{display:flex;gap:8px;margin:10px 0 0;flex-wrap:wrap}.coupon input{flex:1;min-width:180px;font:inherit;padding:11px 14px;border:2px solid var(--line);border-radius:14px;background:#fff}
+.unl{background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 18px;margin:10px 0;display:grid;gap:6px}.unl .track{height:8px;background:#FDEBD3;border-radius:99px;overflow:hidden}.unl .track i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
 .guidelink{margin:16px 0 0;font-size:15.5px}.guidelink a{color:var(--green);font-weight:700}
 .perks{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:9px;font-size:15.5px}
 .perks li{display:flex;gap:10px;align-items:center}
@@ -378,7 +380,7 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         <button class="yes" id="airetry" type="button" hidden>Tentar de novo</button>
       </div>
       <div class="viewer">
-        <div class="lockview" id="lockview" hidden><b>🔒 Foto bloqueada por enquanto</b><span>Por enquanto só a primeira foto é liberada e arrumada.</span></div>
+        <div class="lockview" id="lockview" hidden><b>🔒 Foto bloqueada por enquanto</b><span>Por enquanto só a primeira foto é liberada e arrumada. Tem um cupom? Use o campo logo abaixo.</span></div>
         <div class="cmp" id="cmp" aria-label="Comparação antes e depois">
           <img class="a" id="imgA" alt="Foto melhorada">
           <img class="b" id="imgB" alt="Foto original">
@@ -397,6 +399,13 @@ details.opts[open] summary::after{transform:rotate(180deg)}
         <div class="vinfo num" id="vinfo"></div>
       </div>
       <p class="hint" id="lockhint">Por enquanto só a primeira foto é liberada e arrumada. As outras ficam bloqueadas.</p>
+      <div class="coupon" id="coupon" hidden>
+        <details id="cdet"><summary>🎟️ Tenho um cupom</summary>
+          <form id="cform" novalidate><input id="ccode" type="password" autocomplete="off" spellcheck="false" placeholder="Código do cupom" aria-label="Código do cupom"><button class="primary" id="cgo" type="submit">Aplicar</button></form>
+          <div class="err" id="cerr" role="alert" hidden></div>
+        </details>
+      </div>
+      <div class="unl" id="unl" hidden role="status"><b>Liberando as outras fotos…</b><span id="unlt"></span><div class="track"><i id="unlbar"></i></div></div>
       <div class="thumbs" id="thumbs"></div>
     </div>
   </section>
@@ -547,6 +556,7 @@ function finish(j) {
   photos = j.items; removed = new Set(); sel = 0; dismissed = false; unlocked = !!j.unlocked; freeId = j.free_id; aiErrs = j.ai_errors || (j.ai_error && freeId != null ? { [freeId]: j.ai_error } : {}); aiBusy = false;
   photos.forEach(p => { if (avail(p) && (j.tidy || []).includes(p.id)) { p.ai = 'ok'; p.aiv = Date.now(); } });
   $('#lockhint').hidden = unlocked;
+  $('#coupon').hidden = unlocked || !couponOn;
   const best = photos.find(p => p.best); suggestedId = best ? best.id : null;
   $('#rtitle').textContent = j.title;
   show('result');
@@ -611,6 +621,7 @@ function toggleRemove(i) { const id = photos[i].id; removed.has(id) ? removed.de
 
 
 // ---- AI tidy-up: the first photo is tidied automatically; the others stay locked (and unedited) for now
+let couponOn = false; fetch('/api/config').then(r => r.json()).then(c => { couponOn = !!c.coupon; }).catch(() => {});
 let unlocked = false, freeId = null, aiErrs = {}, aiBusy = false;
 const avail = p => unlocked || p.id === freeId;
 const tview = id => `/api/jobs/${jobId}/img/${id}/tview`;
@@ -638,6 +649,30 @@ $('#airetry').onclick = async () => {
   } catch (e) { aiErrs[p.id] = e.message; }
   aiBusy = false; renderAll();
 };
+
+$('#cform').onsubmit = async ev => {
+  ev.preventDefault(); const er = $('#cerr'); er.hidden = true;
+  const code = $('#ccode').value.trim(); if (!code) { er.textContent = 'Digite o código do cupom.'; er.hidden = false; return; }
+  $('#cgo').disabled = true;
+  try {
+    const r = await fetch(`/api/jobs/${jobId}/unlock`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Algo deu errado.');
+    $('#ccode').value = ''; $('#coupon').hidden = true; $('#unl').hidden = false; watchUnlock();
+  } catch (e) { er.textContent = e.message; er.hidden = false; }
+  $('#cgo').disabled = false;
+};
+async function watchUnlock() {
+  try {
+    const j = await (await fetch('/api/jobs/' + jobId)).json();
+    if (j.unlocking) {
+      const t = j.unlock_total || 1, d = j.unlock_done || 0;
+      $('#unlt').textContent = `${Math.min(d, t)} de ${t} etapas (baixar e melhorar cada foto). Pode levar alguns minutos.`;
+      $('#unlbar').style.width = Math.round(100 * d / t) + '%';
+      return setTimeout(watchUnlock, 1500);
+    }
+    $('#unl').hidden = true; finish(j);
+  } catch (e) { $('#unl').hidden = true; }
+}
 
 function renderViewer() {
   const p = photos[sel]; if (!p) return;

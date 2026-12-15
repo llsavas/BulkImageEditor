@@ -1432,9 +1432,13 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": "Os cupons ainda não estão disponíveis."})
             if job.get("unlocking") or job["unlocked"]:
                 return self.send(200, {"unlocked": True, "unlocking": bool(job.get("unlocking"))})
-            fails = [t for t in CODE_FAILS.get(ip, []) if now - t < 600]
+            fails = CODE_FAILS.get(ip, [])
             if len(fails) >= 8:
-                return self.send(429, {"error": "Muitas tentativas. Espere alguns minutos."})
+                wait = 60 - (now - fails[-1])                       # 8 wrong codes in a row: locked for 1 minute
+                if wait > 0:
+                    return self.send(429, {"error": f"Muitas tentativas erradas. Tente de novo em {int(wait) + 1} segundos."})
+                fails = []
+                CODE_FAILS.pop(ip, None)
             code = str(body.get("code", "")).strip()[:100]
             import hmac
             with JOBS_LOCK:
